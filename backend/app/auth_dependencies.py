@@ -42,7 +42,9 @@ async def require_admin(
             detail={"code": "INVALID_ACCESS_TOKEN", "message": "Sign in to continue"},
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if user.role != StaffRole.ADMIN or claims.get("role") != StaffRole.ADMIN.value:
+    if settings.role_auth_enabled and (
+        user.role != StaffRole.ADMIN or claims.get("role") != StaffRole.ADMIN.value
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "ADMIN_REQUIRED", "message": "Administrator access required"},
@@ -79,7 +81,10 @@ async def require_entry_officer(
             detail={"code": "INVALID_ACCESS_TOKEN", "message": "Sign in to continue"},
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if user.role != StaffRole.ENTRY_OFFICER or claims.get("role") != StaffRole.ENTRY_OFFICER.value:
+    if settings.role_auth_enabled and (
+        user.role != StaffRole.ENTRY_OFFICER
+        or claims.get("role") != StaffRole.ENTRY_OFFICER.value
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "ENTRY_OFFICER_REQUIRED", "message": "Entry officer access required"},
@@ -117,7 +122,9 @@ async def require_booth_staff(
             headers={"WWW-Authenticate": "Bearer"},
         )
     allowed_roles = {StaffRole.MONITOR_OFFICER, StaffRole.MONITOR_SUPERVISOR}
-    if user.role not in allowed_roles or claims.get("role") != user.role.value:
+    if settings.role_auth_enabled and (
+        user.role not in allowed_roles or claims.get("role") != user.role.value
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "BOOTH_STAFF_REQUIRED", "message": "Booth staff access required"},

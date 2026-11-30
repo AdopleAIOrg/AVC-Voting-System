@@ -44,8 +44,8 @@ async def get_voter_summary(session: AsyncSession, election_id: int) -> dict[str
 
 
 async def get_turnout_report(session: AsyncSession, election: ElectionRecord) -> dict[str, object]:
-    entry_hour = func.date_trunc("hour", VoterRecord.entered_at)
-    vote_hour = func.date_trunc("hour", VoterRecord.voted_at)
+    entry_hour = func.date_trunc("hour", VoterRecord.entered_at, "Asia/Kolkata")
+    vote_hour = func.date_trunc("hour", VoterRecord.voted_at, "Asia/Kolkata")
     entry_rows = await session.execute(
         select(entry_hour.label("hour"), func.count(VoterRecord.id).label("count"))
         .where(VoterRecord.election_id == election.id, VoterRecord.entered_at.is_not(None))

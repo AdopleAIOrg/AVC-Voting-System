@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { boothApi } from '../../api/boothApi.js'
-import agaramMahalImage from '../../logo/agaram_mahal.jpg'
-import avcFlagImage from '../../logo/avc_flag.jpeg'
 import thankYouImage from '../../logo/thankyou.avif'
 import voteSymbolImage from '../../logo/vote_symbol.png'
+import BallotHeader from '../../components/ui/BallotHeader.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
 
 const DEVICE_TOKEN_KEY = 'avc-voting-device-token'
-const POLL_INTERVAL_MS = 2000
+const POLL_INTERVAL_MS = 5000
+const POLL_JITTER_MS = 2000
 const TAMIL_CHOICE_WORDS = ['', 'ஒரு', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐந்து']
 const POSITION_BACKGROUND_COLORS = [
   ['தலைவர்', '#8ACFF8'],
@@ -54,28 +54,7 @@ function getPositionBackgroundColor(positionName) {
   return matchingColor?.[1] || '#fff'
 }
 
-function BallotHeader() {
-  const electionDay = new Intl.DateTimeFormat('ta-IN', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata',
-  }).format(new Date())
-
-  return (
-    <header className="booth-ballot-header">
-      <img className="booth-voting-logo" src={agaramMahalImage} alt="அகரம் மகால்" />
-      <div className="booth-voting-masthead">
-        <h2 style={{fontSize:"18px"}}>அகரம் வெள்ளாஞ்செட்டியார் சங்கம்</h2>
-        <p style={{fontSize: '9px'}}>பதிவு எண் : S. 14/1957 அகரமகால், அன்னதானப்பட்டி, சேலம் - 636 002</p>
-        <p>தேர்தல் நாள் : {electionDay}</p>
-      </div>
-      <img className="booth-voting-flag" src={avcFlagImage} alt="அகரம் வெள்ளாஞ்செட்டியார் சங்கக் கொடி" />
-    </header>
-  )
-}
-
-function BallotCornerControls({ isRotated, onRotate, onBack, backDisabled = false }) {
+function BallotCornerControls({ rotationAngle, onRotate, onBack, backDisabled = false }) {
   return (
     <>
       <button
@@ -86,7 +65,7 @@ function BallotCornerControls({ isRotated, onRotate, onBack, backDisabled = fals
         type="button"
       />
       <button
-        aria-label={isRotated ? 'திரையை மீட்டமை' : 'திரையைச் சுழற்று'}
+        aria-label={`திரையைச் சுழற்று ${rotationAngle === 270 ? 360 : rotationAngle + 90}°`}
         className="booth-corner-hotspot booth-rotate-hotspot"
         onClick={onRotate}
         type="button"
@@ -95,10 +74,21 @@ function BallotCornerControls({ isRotated, onRotate, onBack, backDisabled = fals
   )
 }
 
-function ConfirmationDialog({ title, message, confirmLabel, onConfirm }) {
+function ConfirmationDialog({ title, message, confirmLabel, onConfirm, onDismiss }) {
   return (
-    <div className="booth-confirmation-backdrop">
-      <section className="booth-confirmation-dialog" role="dialog" aria-modal="true" aria-labelledby="booth-confirmation-title">
+    <div
+      className="booth-confirmation-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onDismiss?.()
+      }}
+    >
+      <section
+        className="booth-confirmation-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="booth-confirmation-title"
+        onClick={(event) => event.stopPropagation()}
+      >
         <h2 id="booth-confirmation-title">{title}</h2>
         <p>{message}</p>
         <div className="booth-confirmation-actions">
@@ -122,10 +112,9 @@ export default function BoothHome() {
   const [submitError, setSubmitError] = useState('')
   const [thankYou, setThankYou] = useState(false)
   const [lockedPositionIds, setLockedPositionIds] = useState(() => new Set())
-  const [confirmingPositionExit, setConfirmingPositionExit] = useState(false)
-  const [confirmingSubmit, setConfirmingSubmit] = useState(false)
-  const [isRotated, setIsRotated] = useState(false)
+  const [rotationAngle, setRotationAngle] = useState(0)
   const [limitNotice, setLimitNotice] = useState('')
+  const [confirmingPositionComplete, setConfirmingPositionComplete] = useState(false)
 
   const positions = terminal?.positions || []
   const currentPosition = positions[screenIndex]
@@ -161,22 +150,24 @@ export default function BoothHome() {
     let stopped = false
     let timerId
 
+    const nextPollDelay = () => POLL_INTERVAL_MS + Math.floor(Math.random() * POLL_JITTER_MS)
+
     const poll = async () => {
       try {
         const response = await boothApi.getSession(deviceToken)
         if (stopped) return
         setConnectionError('')
         setTerminal(response.state === 'BALLOT' ? response : null)
-        if (response.state !== 'BALLOT') timerId = window.setTimeout(poll, POLL_INTERVAL_MS)
+        if (response.state !== 'BALLOT') timerId = window.setTimeout(poll, nextPollDelay())
       } catch (error) {
         if (stopped) return
         setConnectionError(errorMessage(error))
         setTerminal(null)
-        timerId = window.setTimeout(poll, POLL_INTERVAL_MS * 2)
+        timerId = window.setTimeout(poll, nextPollDelay())
       }
     }
 
-    poll()
+    timerId = window.setTimeout(poll, Math.floor(Math.random() * POLL_JITTER_MS))
     return () => {
       stopped = true
       window.clearTimeout(timerId)
@@ -193,9 +184,8 @@ export default function BoothHome() {
       setSubmissionKey('')
       setSubmitError('')
       setLockedPositionIds(new Set())
-      setConfirmingPositionExit(false)
-      setConfirmingSubmit(false)
       setLimitNotice('')
+      setConfirmingPositionComplete(false)
     }, 5000)
     return () => window.clearTimeout(timerId)
   }, [thankYou])
@@ -212,7 +202,7 @@ export default function BoothHome() {
   }
 
   const toggleCandidate = (candidateId) => {
-    if (!currentPosition) return
+    if (!currentPosition || submitting) return
     if (lockedPositionIds.has(currentPosition.id)) return
     if (!currentSelection.includes(candidateId) && currentSelection.length >= currentPosition.max_choices) {
       setLimitNotice(`இந்தப் பதவிக்கு அதிகபட்சம் ${tamilChoiceWord(currentPosition.max_choices)} வேட்பாளர்களை மட்டுமே தேர்ந்தெடுக்கலாம்.`)
@@ -226,26 +216,10 @@ export default function BoothHome() {
         : [...selected, candidateId]
       return { ...previous, [currentPosition.id]: nextSelected }
     })
+    if (!currentSelection.includes(candidateId) && currentSelection.length + 1 === currentPosition.max_choices) {
+      setConfirmingPositionComplete(true)
+    }
     setSubmitError('')
-  }
-
-  const continueToNext = () => {
-    if (!currentPosition || currentSelection.length !== currentPosition.max_choices) return
-    if (screenIndex === positions.length - 1) {
-      setConfirmingSubmit(true)
-      return
-    }
-    if (lockedPositionIds.has(currentPosition.id)) {
-      setScreenIndex((index) => index + 1)
-      return
-    }
-    setConfirmingPositionExit(true)
-  }
-
-  const confirmPositionExit = () => {
-    setLockedPositionIds((previous) => new Set(previous).add(currentPosition.id))
-    setConfirmingPositionExit(false)
-    setScreenIndex((index) => Math.min(positions.length - 1, index + 1))
   }
 
   const navigateBack = () => {
@@ -262,6 +236,7 @@ export default function BoothHome() {
   }
 
   const submitBallot = async () => {
+    if (submitting) return
     const key = submissionKey || window.crypto.randomUUID()
     setSubmissionKey(key)
     setSubmitting(true)
@@ -279,12 +254,33 @@ export default function BoothHome() {
     }
   }
 
+  const confirmPositionComplete = () => {
+    if (!currentPosition || currentSelection.length !== currentPosition.max_choices) return
+    setConfirmingPositionComplete(false)
+    if (screenIndex === positions.length - 1) {
+      submitBallot()
+      return
+    }
+    setLockedPositionIds((previous) => new Set(previous).add(currentPosition.id))
+    setScreenIndex((index) => Math.min(positions.length - 1, index + 1))
+  }
+
   if (thankYou) {
     return (
-      <main className={`booth-voting-screen booth-thank-you${isRotated ? ' is-rotated' : ''}`} aria-live="polite">
+      <main className={`booth-voting-screen booth-thank-you${rotationAngle ? ` is-rotated rotation-${rotationAngle}` : ''}`} aria-live="polite">
         <img className="booth-thank-you-image" src={thankYouImage} alt="" />
         <h1>வாக்களித்தமைக்கு நன்றி</h1>
       </main>
+    )
+  }
+
+  if (submitting) {
+    return (
+      <main
+        aria-label="Submitting ballot"
+        aria-busy="true"
+        className={`booth-voting-screen booth-submit-pending${rotationAngle ? ` rotation-${rotationAngle}` : ''}`}
+      />
     )
   }
 
@@ -338,14 +334,25 @@ export default function BoothHome() {
   }
 
   return (
-    <main className={`booth-voting-screen${isRotated ? ' is-rotated' : ''}`}>
+    <main className={`booth-voting-screen${rotationAngle ? ` is-rotated rotation-${rotationAngle}` : ''}`}>
       <BallotHeader />
       <BallotCornerControls
-        isRotated={isRotated}
-        onRotate={() => setIsRotated((rotated) => !rotated)}
+        rotationAngle={rotationAngle}
+        onRotate={() => setRotationAngle((angle) => (angle + 90) % 360)}
         onBack={navigateBack}
         backDisabled={screenIndex === 0}
       />
+      <div className="booth-assigned-voter" aria-label="வாக்காளர் விவரங்கள்">
+        <div className="booth-assigned-voter-details">
+          <span>வாக்காளர் பெயர் / எண் :</span>
+          <strong>{terminal.voter.name} - {terminal.voter.serial_no}</strong>
+        </div>
+        <VoterPhoto
+          className="booth-assigned-voter-photo"
+          name={terminal.voter.name}
+          photo={terminal.voter.photo}
+        />
+      </div>
 
       <section className="booth-position-content" aria-labelledby="booth-position-title">
         <p
@@ -355,21 +362,13 @@ export default function BoothHome() {
         {positionHeading}
           {isCommitteePosition ? <span className="booth-position-category">நிர்வாக குழு உறுப்பினர்கள்</span> : null}
         </p>
-        <div className="booth-assigned-voter" aria-label="வாக்காளர் விவரங்கள்">
-          <VoterPhoto
-            className="booth-assigned-voter-photo"
-            name={terminal.voter.name}
-            photo={terminal.voter.photo}
-          />
-          <div className="booth-assigned-voter-details">
-            <span>வாக்காளர் ID</span>
-            <strong>{terminal.voter.serial_no}</strong>
-            <strong>{terminal.voter.name}</strong>
-          </div>
-        </div>
         <p className="booth-position-instruction">
-          இந்தப் பதவிக்கு <strong className="booth-instruction-emphasis">{tamilChoiceWord(currentPosition.max_choices)}</strong>{' '}
-          {currentPosition.max_choices === 1 ? 'வேட்பாளரை' : 'வேட்பாளர்களை'} தேர்ந்தெடுக்கவும்.
+          {currentPosition.max_choices === 5 ? (
+            <>யவரேனும் <strong className="booth-instruction-emphasis">ஐவருக்கு</strong> வாக்களிக்கவும்.</>
+          ) : (
+            <>யவரேனும் <strong className="booth-instruction-emphasis">{tamilChoiceWord(currentPosition.max_choices)}</strong>{' '}
+              {currentPosition.max_choices === 1 ? 'நபருக்கு' : 'நபர்களுக்கு'} வாக்களிக்கவும்.</>
+          )}
         </p>
         <div
           className="booth-candidate-table"
@@ -381,10 +380,10 @@ export default function BoothHome() {
           }}
         >
           <div className="booth-candidate-table-header" role="row">
-            <span role="columnheader">வரிசை எண்</span>
+            <span role="columnheader">வேட்பாளர் எண்</span>
             <span role="columnheader">வேட்பாளர்களின் பெயர்</span>
             <span role="columnheader">புகைப்படம்</span>
-            <span role="columnheader">வாக்களிக்க</span>
+            <span role="columnheader">தேர்ந்தெடுக்க</span>
           </div>
           <div role="rowgroup">
           {currentPosition.candidates.map((candidate, index) => {
@@ -396,8 +395,8 @@ export default function BoothHome() {
                 key={candidate.id}
                 role="row"
                 aria-selected={isSelected}
-                aria-disabled={lockedPositionIds.has(currentPosition.id) || (!isSelected && isAtLimit)}
-                tabIndex={lockedPositionIds.has(currentPosition.id) || (!isSelected && isAtLimit) ? -1 : 0}
+                aria-disabled={submitting || lockedPositionIds.has(currentPosition.id) || (!isSelected && isAtLimit)}
+                tabIndex={submitting || lockedPositionIds.has(currentPosition.id) || (!isSelected && isAtLimit) ? -1 : 0}
                 onClick={() => toggleCandidate(candidate.id)}
                 onKeyDown={(event) => {
                   if (event.currentTarget !== event.target) return
@@ -421,7 +420,7 @@ export default function BoothHome() {
                     className={`booth-candidate-vote-button${isSelected ? ' is-selected' : ''}`}
                     type="button"
                     aria-pressed={isSelected}
-                    disabled={lockedPositionIds.has(currentPosition.id) || (!isSelected && isAtLimit)}
+                    disabled={submitting || lockedPositionIds.has(currentPosition.id) || (!isSelected && isAtLimit)}
                     onClick={(event) => {
                       event.stopPropagation()
                       toggleCandidate(candidate.id)
@@ -429,10 +428,10 @@ export default function BoothHome() {
                   >
                     {isSelected ? (
                       <>
-                        <span>தேர்ந்தெடுத்தது</span>
+                        <span>வாக்குப் பதிவு</span>
                         <img className="booth-voted-symbol" src={voteSymbolImage} alt="" />
                       </>
-                    ) : 'வாக்களி'}
+                    ) : <img className="booth-vote-symbol" src={voteSymbolImage} alt="வாக்களி" />}
                   </button>
                 </span>
               </div>
@@ -447,37 +446,14 @@ export default function BoothHome() {
           <strong>{currentSelection.length} / {tamilChoiceWord(currentPosition.max_choices)}</strong>
           <span>இந்தப் பதவியில் தேர்ந்தெடுத்தவை · {selectedCount} / {terminal.election.ballot_total} தேர்வுகள்</span>
         </div>
-        <div className="booth-ballot-actions">
-          <button
-            className="button button-primary booth-next-button"
-            type="button"
-            disabled={currentSelection.length !== currentPosition.max_choices || submitting}
-            onClick={continueToNext}
-          >
-            {screenIndex === positions.length - 1
-              ? submitting ? 'Submitting ballot…' : 'வாக்குகளைச் சமர்ப்பிக்கவும்'
-              : 'அடுத்தது'}
-          </button>
-        </div>
       </footer>
       {submitError ? <p className="booth-error-banner" role="alert">{submitError}</p> : null}
-      {confirmingPositionExit ? (
+      {confirmingPositionComplete ? (
         <ConfirmationDialog
-          title="தேர்வை உறுதிப்படுத்தவும்"
-          message="இந்தப் பக்கத்தை விட்டு வெளியேறிய பிறகு, இந்தத் தேர்வை மீண்டும் மாற்ற முடியாது."
-          confirmLabel="உறுதிசெய்து தொடரவும்"
-          onConfirm={confirmPositionExit}
-        />
-      ) : null}
-      {confirmingSubmit ? (
-        <ConfirmationDialog
-          title="வாக்குச் சீட்டைச் சமர்ப்பிக்கவா?"
-          message="சமர்ப்பித்த பிறகு உங்கள் வாக்குகளை மாற்ற முடியாது."
-          confirmLabel={submitting ? 'சமர்ப்பிக்கிறது…' : 'சமர்ப்பி'}
-          onConfirm={() => {
-            setConfirmingSubmit(false)
-            submitBallot()
-          }}
+          message="இந்தப் பதவிக்கான தேவையான வாக்குகள் தேர்ந்தெடுக்கப்பட்டன."
+          confirmLabel="தேர்ந்தெடுக்கப்பட்டது"
+          onDismiss={() => setConfirmingPositionComplete(false)}
+          onConfirm={confirmPositionComplete}
         />
       ) : null}
       {limitNotice ? (

@@ -29,6 +29,10 @@ class Settings(BaseSettings):
         default=False,
         validation_alias="AUTH_COOKIE_SECURE",
     )
+    role_auth_enabled: bool = Field(
+        default=True,
+        validation_alias="ROLE_AUTH_ENABLED",
+    )
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

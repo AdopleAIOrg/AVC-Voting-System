@@ -31,6 +31,8 @@ export default {
   actions: {
     openNavigation: 'Open navigation',
     closeNavigation: 'Close navigation',
+    collapseNavigation: 'Collapse side menu',
+    expandNavigation: 'Expand side menu',
     close: 'Close',
   },
   loginError: 'Sign in failed. Check your details and try again.',
@@ -105,6 +107,7 @@ export default {
     lookupTitle: 'Find voter details',
     lookupDescription: 'Search by voter serial number to view their registration details.',
     lookupSubmit: 'Find voter',
+    entered: 'Entered',
     waitingTitle: 'Waiting voters',
     waitingDescription: 'Voters checked in at the entry desk, waiting for a system.',
     waitingName: 'Name',

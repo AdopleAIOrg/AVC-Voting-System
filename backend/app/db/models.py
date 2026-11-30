@@ -33,8 +33,8 @@ class Base(DeclarativeBase):
     """Base metadata for database tables and PostgreSQL enum types."""
 
 
-class VoterStatus(str, Enum):
-    ELIGIBLE = "ELIGIBLE"
+class VoterStatus(str, Enum): 
+    ELIGIBLE = "ELIGIBLE" 
     ENTERED = "ENTERED"
     BOOTH_ASSIGNED = "BOOTH_ASSIGNED"
     VOTED = "VOTED"

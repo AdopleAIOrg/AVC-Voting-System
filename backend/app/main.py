@@ -13,6 +13,7 @@ from app.db.connection import engine, get_db_session
 from app.db.initialize import initialize_database
 from app.routers.auth import router as auth_router
 from app.routers.admin import router as admin_router
+from app.routers.admin_elections import router as admin_elections
 from app.routers.admin_dashboard import router as admin_dashboard_router
 from app.routers.admin_reports import router as admin_reports_router
 from app.routers.admin_candidates import router as admin_candidates_router
@@ -49,6 +50,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(auth_router)
+app.include_router(admin_elections)
 app.include_router(admin_router)
 app.include_router(admin_dashboard_router)
 app.include_router(admin_reports_router)

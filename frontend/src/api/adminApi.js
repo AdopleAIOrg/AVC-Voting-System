@@ -2,8 +2,7 @@ import { apiRequest } from './apiClient.js'
 
 export const adminApi = {
   getElection(electionId) {
-    const query = electionId ? `?election_id=${encodeURIComponent(electionId)}` : ''
-    return apiRequest(`/admin/election${query}`)
+    return apiRequest(`/admin/elections/${encodeURIComponent(electionId)}`)
   },
 
   getElectionReadiness(electionId) {
@@ -25,8 +24,15 @@ export const adminApi = {
     })
   },
 
-  saveElection(payload) {
-    return apiRequest('/admin/election', {
+  createElection(payload) {
+    return apiRequest('/admin/elections', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateElection(electionId, payload) {
+    return apiRequest(`/admin/elections/${encodeURIComponent(electionId)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     })

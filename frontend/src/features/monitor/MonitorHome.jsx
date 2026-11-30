@@ -1,16 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router'
 
 import { monitorApi } from '../../api/monitorApi.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
-import { formatIstDateTime, formatIstTime } from '../../utils/dateTime.js'
+import { formatIstTime } from '../../utils/dateTime.js'
 
-const POLL_INTERVAL = 2_000
+const BOARD_POLL_INTERVAL = 5_000
+const BOARD_POLL_JITTER = 2_000
 const HEARTBEAT_STALE_MS = 10 * 60 * 1_000
-const WAITING_PAGE_SIZE = 10
 
 function getSystemState(system) {
   if (!system.is_active || system.status === 'OFFLINE') return 'offline'
@@ -27,27 +26,160 @@ function getStateTone(state) {
   return 'neutral'
 }
 
+function VotingSystemSelect({ systems, value, onChange, t }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const rootRef = useRef(null)
+  const triggerRef = useRef(null)
+  const optionRefs = useRef([])
+  const selectedIndex = systems.findIndex((system) => String(system.id) === value)
+  const selectedSystem = selectedIndex >= 0 ? systems[selectedIndex] : null
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleOutsidePointer = (event) => {
+      if (!rootRef.current?.contains(event.target)) setIsOpen(false)
+    }
+    document.addEventListener('pointerdown', handleOutsidePointer)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer)
+  }, [isOpen])
+
+  useEffect(() => {
+    if (isOpen) optionRefs.current[activeIndex]?.focus()
+  }, [activeIndex, isOpen])
+
+  function openAt(index) {
+    if (!systems.length) return
+    setActiveIndex(Math.max(0, Math.min(index, systems.length - 1)))
+    setIsOpen(true)
+  }
+
+  function chooseSystem(index) {
+    const system = systems[index]
+    if (!system) return
+    onChange(String(system.id))
+    setIsOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  function handleTriggerKeyDown(event) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const initialIndex = isOpen
+        ? activeIndex
+        : selectedIndex >= 0 ? selectedIndex : 0
+      openAt(isOpen
+        ? initialIndex + (event.key === 'ArrowDown' ? 1 : -1)
+        : initialIndex)
+      return
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      if (isOpen) chooseSystem(activeIndex)
+      else openAt(selectedIndex >= 0 ? selectedIndex : 0)
+    } else if (event.key === 'Escape' && isOpen) {
+      event.preventDefault()
+      setIsOpen(false)
+    }
+  }
+
+  function handleOptionKeyDown(event, index) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      openAt(index + (event.key === 'ArrowDown' ? 1 : -1))
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      openAt(0)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      openAt(systems.length - 1)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      setIsOpen(false)
+      triggerRef.current?.focus()
+    }
+  }
+
+  return (
+    <div className="booth-system-select-wrap" ref={rootRef}>
+      <button
+        aria-controls="booth-system-options"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-labelledby="booth-system-select-label booth-system-select-current booth-system-select-current-status"
+        className="booth-system-select-trigger"
+        disabled={!systems.length}
+        id="booth-system-select"
+        onClick={() => isOpen ? setIsOpen(false) : openAt(selectedIndex >= 0 ? selectedIndex : 0)}
+        onKeyDown={handleTriggerKeyDown}
+        ref={triggerRef}
+        type="button"
+      >
+        <span className="booth-system-select-name" id="booth-system-select-current">
+          {selectedSystem
+            ? <>{t('monitor.booth')} {selectedSystem.booth_no} · {t('monitor.system')} {selectedSystem.system_no}</>
+            : t('monitor.noAvailableSystems')}
+        </span>
+        {selectedSystem ? (
+          <span id="booth-system-select-current-status">
+            <StatusBadge
+              className="booth-system-select-status"
+              tone={getStateTone(getSystemState(selectedSystem))}
+            >
+              {t(`monitor.state.${getSystemState(selectedSystem)}`)}
+            </StatusBadge>
+          </span>
+        ) : null}
+        <span aria-hidden="true" className={`booth-system-select-chevron${isOpen ? ' is-open' : ''}`} />
+      </button>
+      {isOpen ? (
+        <div
+          className="booth-system-select-menu"
+          id="booth-system-options"
+          role="listbox"
+          aria-label={t('monitor.systemLabel')}
+        >
+          {systems.map((system, index) => {
+            const state = getSystemState(system)
+            const isSelected = String(system.id) === value
+            return (
+              <button
+                aria-selected={isSelected}
+                className={`booth-system-select-option${isSelected ? ' is-selected' : ''}`}
+                key={system.id}
+                onClick={() => chooseSystem(index)}
+                onKeyDown={(event) => handleOptionKeyDown(event, index)}
+                ref={(element) => { optionRefs.current[index] = element }}
+                role="option"
+                tabIndex={index === activeIndex ? 0 : -1}
+                type="button"
+              >
+                <span className="booth-system-select-name">
+                  {t('monitor.booth')} {system.booth_no} · {t('monitor.system')} {system.system_no}
+                </span>
+                <StatusBadge className="booth-system-option-status" tone={getStateTone(state)}>
+                  {t(`monitor.state.${state}`)}
+                </StatusBadge>
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export default function MonitorHome() {
   const { t } = useTranslation()
-  const location = useLocation()
   const queryClient = useQueryClient()
   const [lookupSerial, setLookupSerial] = useState('')
   const [selectedVoter, setSelectedVoter] = useState(null)
   const [selectedSystemId, setSelectedSystemId] = useState('')
   const [notice, setNotice] = useState('')
-  const [queuePage, setQueuePage] = useState(1)
-  const isWaitingListPage = location.pathname.endsWith('/waiting')
-
   const boardQuery = useQuery({
     queryKey: ['monitor', 'board'],
     queryFn: monitorApi.getBoard,
-    refetchInterval: POLL_INTERVAL,
-  })
-  const waitingQuery = useQuery({
-    queryKey: ['monitor', 'waiting', queuePage],
-    queryFn: () => monitorApi.getWaiting('', queuePage, WAITING_PAGE_SIZE),
-    enabled: isWaitingListPage && Boolean(boardQuery.data),
-    refetchInterval: POLL_INTERVAL,
+    refetchInterval: () => BOARD_POLL_INTERVAL + Math.floor(Math.random() * BOARD_POLL_JITTER),
   })
   const lookupMutation = useMutation({ mutationFn: monitorApi.findVoter })
 
@@ -62,7 +194,6 @@ export default function MonitorHome() {
       }))
       setSelectedVoter(null)
       setSelectedSystemId('')
-      setQueuePage(1)
       queryClient.invalidateQueries({ queryKey: ['monitor'] })
     },
     onError: () => queryClient.invalidateQueries({ queryKey: ['monitor'] }),
@@ -83,14 +214,6 @@ export default function MonitorHome() {
       .map((system) => ({ ...system, booth_no: booth.booth_no }))),
     [booths],
   )
-  const waitingItems = waitingQuery.data?.items ?? []
-  const waitingTotal = waitingQuery.data?.total ?? 0
-  const waitingTotalPages = Math.max(1, Math.ceil(waitingTotal / WAITING_PAGE_SIZE))
-
-  useEffect(() => {
-    if (queuePage > waitingTotalPages) setQueuePage(waitingTotalPages)
-  }, [queuePage, waitingTotalPages])
-
   useEffect(() => {
     if (!selectedVoter) return
     if (!availableSystems.some((system) => String(system.id) === selectedSystemId)) {
@@ -144,8 +267,7 @@ export default function MonitorHome() {
       ) : null}
 
       {boardQuery.data ? (
-        <div className={`booth-operations-layout${isWaitingListPage ? ' is-waiting-list-layout' : ''}`}>
-          {!isWaitingListPage ? (
+        <div className="booth-operations-layout">
             <section className="booth-operations-card booth-voter-lookup-card" aria-labelledby="booth-voter-lookup-title">
               <div className="booth-section-heading">
                 <div>
@@ -178,7 +300,7 @@ export default function MonitorHome() {
                 const statusLabel = voter.status === 'ELIGIBLE'
                   ? t('entry.readyToEnter')
                   : voter.status === 'ENTERED'
-                    ? t('entry.alreadyEntered')
+                    ? t('monitor.entered')
                     : voter.status === 'VOTED'
                       ? t('entry.alreadyVoted')
                       : t('entry.atBooth')
@@ -186,9 +308,8 @@ export default function MonitorHome() {
                   <article className="entry-voter-result booth-lookup-result" aria-live="polite">
                     <div className="entry-voter-heading">
                       <div className="entry-voter-identity">
-                        <div className="entry-voter-serial-block">
-                          <span>{t('entry.serialLabel')}</span>
-                          <strong>{voter.serial_no}</strong>
+                        <div className="entry-voter- -block">
+                          <span>{t('entry.serialLabel')} : <strong>{voter.serial_no}</strong></span>   
                         </div>
                         <h3>{voter.name}</h3>
                         <StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>
@@ -215,67 +336,6 @@ export default function MonitorHome() {
                 )
               })() : null}
             </section>
-          ) : null}
-
-          {isWaitingListPage ? (
-          <section className="booth-operations-card booth-queue-card" aria-labelledby="booth-queue-title">
-            <div className="booth-section-heading">
-              <div>
-                <h2 id="booth-queue-title">{t('monitor.waitingTitle')}</h2>
-                <p>{t('monitor.waitingDescription')}</p>
-              </div>
-              <span className="booth-count">{waitingTotal}</span>
-            </div>
-
-            {waitingQuery.isPending ? <p className="booth-empty-state" role="status">{t('monitor.loadingQueue')}</p> : null}
-            {waitingQuery.isError ? <p className="form-error" role="alert">{waitingQuery.error.message}</p> : null}
-            {!waitingQuery.isPending && !waitingQuery.isError && !waitingItems.length ? (
-              <p className="booth-empty-state">{t('monitor.noWaitingVoters')}</p>
-            ) : null}
-
-            {waitingItems.length ? (
-              <>
-                <div className="booth-waiting-list" aria-busy={waitingQuery.isFetching}>
-                  <div className="booth-waiting-table" role="table" aria-label={t('monitor.waitingTitle')}>
-                    <div className="booth-waiting-table-header admin-list-header" role="row">
-                      <span role="columnheader">{t('entry.serialLabel')}</span>
-                      <span role="columnheader">{t('monitor.waitingName')}</span>
-                      <span role="columnheader">{t('entry.fatherHusbandName')}</span>
-                      <span role="columnheader">{t('entry.age')}</span>
-                      <span role="columnheader">{t('entry.gender')}</span>
-                      <span role="columnheader">{t('entry.address')}</span>
-                      <span role="columnheader">{t('entry.enteredAt')}</span>
-                    </div>
-                    <div role="rowgroup">
-                      {waitingItems.map((voter) => (
-                        <div className="booth-waiting-table-row admin-list-row" key={voter.id} role="row">
-                          <span data-label={t('entry.serialLabel')} role="cell">{voter.serial_no}</span>
-                          <strong data-label={t('monitor.waitingName')} role="cell">{voter.name}</strong>
-                          <span data-label={t('entry.fatherHusbandName')} role="cell">{voter.father_husband_name || '—'}</span>
-                          <span data-label={t('entry.age')} role="cell">{voter.age ?? '—'}</span>
-                          <span data-label={t('entry.gender')} role="cell">{voter.gender === 'M' ? t('entry.male') : voter.gender === 'F' ? t('entry.female') : voter.gender || '—'}</span>
-                          <span className="booth-waiting-address" data-label={t('entry.address')} role="cell" title={voter.address || ''}>{voter.address || '—'}</span>
-                          <time data-label={t('entry.enteredAt')} dateTime={voter.entered_at} role="cell">{formatIstDateTime(voter.entered_at)}</time>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </>
-            ) : null}
-            {!waitingQuery.isPending && !waitingQuery.isError ? (
-              <nav className="booth-queue-pagination" aria-label="Waiting voter pagination">
-                <span>Page {queuePage} of {waitingTotalPages}</span>
-                <div>
-                  <button className="button button-secondary" disabled={queuePage <= 1 || waitingQuery.isFetching} onClick={() => setQueuePage((page) => page - 1)} type="button">Previous</button>
-                  <button className="button button-secondary" disabled={queuePage >= waitingTotalPages || waitingQuery.isFetching} onClick={() => setQueuePage((page) => page + 1)} type="button">Next</button>
-                </div>
-              </nav>
-            ) : null}
-          </section>
-          ) : null}
-
-          {!isWaitingListPage ? (
           <section className="booth-operations-card booth-systems-card" aria-labelledby="booth-systems-title">
             <div className="booth-section-heading">
               <div>
@@ -336,7 +396,6 @@ export default function MonitorHome() {
               </div>
             )}
           </section>
-          ) : null}
         </div>
       ) : null}
 
@@ -352,14 +411,15 @@ export default function MonitorHome() {
             </div>
             <form className="booth-assign-form" onSubmit={handleAssign}>
               {assignMutation.isError ? <p className="form-error" role="alert">{assignMutation.error.message}</p> : null}
-              <label className="form-field" htmlFor="booth-system-select">
-                <span>{t('monitor.systemLabel')}</span>
-                <select id="booth-system-select" onChange={(event) => setSelectedSystemId(event.target.value)} value={selectedSystemId}>
-                  {availableSystems.map((system) => (
-                    <option key={system.id} value={system.id}>{t('monitor.booth')} {system.booth_no} · {t('monitor.system')} {system.system_no}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="form-field booth-system-select-field">
+                <span id="booth-system-select-label">{t('monitor.systemLabel')}</span>
+                <VotingSystemSelect
+                  systems={availableSystems}
+                  value={selectedSystemId}
+                  onChange={setSelectedSystemId}
+                  t={t}
+                />
+              </div>
               {!availableSystems.length ? <p className="form-error">{t('monitor.noAvailableSystems')}</p> : null}
               <div className="booth-dialog-actions">
                 <button className="button button-secondary" onClick={() => setSelectedVoter(null)} type="button">{t('monitor.cancel')}</button>
