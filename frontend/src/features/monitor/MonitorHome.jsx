@@ -1,23 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { monitorApi } from '../../api/monitorApi.js'
-import PageHeader from '../../components/ui/PageHeader.jsx'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
+import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
+import { formatIstTime } from '../../utils/dateTime.js'
 
-const POLL_INTERVAL = 2_000
+const BOARD_POLL_INTERVAL = 5_000
+const BOARD_POLL_JITTER = 2_000
 const HEARTBEAT_STALE_MS = 10 * 60 * 1_000
-
-function formatTime(value) {
-  if (!value) return '—'
-  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
-}
-
-function formatWait(seconds) {
-  const minutes = Math.floor(seconds / 60)
-  return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`
-}
 
 function getSystemState(system) {
   if (!system.is_active || system.status === 'OFFLINE') return 'offline'
@@ -34,31 +26,169 @@ function getStateTone(state) {
   return 'neutral'
 }
 
+function VotingSystemSelect({ systems, value, onChange, t }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const rootRef = useRef(null)
+  const triggerRef = useRef(null)
+  const optionRefs = useRef([])
+  const selectedIndex = systems.findIndex((system) => String(system.id) === value)
+  const selectedSystem = selectedIndex >= 0 ? systems[selectedIndex] : null
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleOutsidePointer = (event) => {
+      if (!rootRef.current?.contains(event.target)) setIsOpen(false)
+    }
+    document.addEventListener('pointerdown', handleOutsidePointer)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer)
+  }, [isOpen])
+
+  useEffect(() => {
+    if (isOpen) optionRefs.current[activeIndex]?.focus()
+  }, [activeIndex, isOpen])
+
+  function openAt(index) {
+    if (!systems.length) return
+    setActiveIndex(Math.max(0, Math.min(index, systems.length - 1)))
+    setIsOpen(true)
+  }
+
+  function chooseSystem(index) {
+    const system = systems[index]
+    if (!system) return
+    onChange(String(system.id))
+    setIsOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  function handleTriggerKeyDown(event) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const initialIndex = isOpen
+        ? activeIndex
+        : selectedIndex >= 0 ? selectedIndex : 0
+      openAt(isOpen
+        ? initialIndex + (event.key === 'ArrowDown' ? 1 : -1)
+        : initialIndex)
+      return
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      if (isOpen) chooseSystem(activeIndex)
+      else openAt(selectedIndex >= 0 ? selectedIndex : 0)
+    } else if (event.key === 'Escape' && isOpen) {
+      event.preventDefault()
+      setIsOpen(false)
+    }
+  }
+
+  function handleOptionKeyDown(event, index) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      openAt(index + (event.key === 'ArrowDown' ? 1 : -1))
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      openAt(0)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      openAt(systems.length - 1)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      setIsOpen(false)
+      triggerRef.current?.focus()
+    }
+  }
+
+  return (
+    <div className="booth-system-select-wrap" ref={rootRef}>
+      <button
+        aria-controls="booth-system-options"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-labelledby="booth-system-select-label booth-system-select-current booth-system-select-current-status"
+        className="booth-system-select-trigger"
+        disabled={!systems.length}
+        id="booth-system-select"
+        onClick={() => isOpen ? setIsOpen(false) : openAt(selectedIndex >= 0 ? selectedIndex : 0)}
+        onKeyDown={handleTriggerKeyDown}
+        ref={triggerRef}
+        type="button"
+      >
+        <span className="booth-system-select-name" id="booth-system-select-current">
+          {selectedSystem
+            ? <>{t('monitor.booth')} {selectedSystem.booth_no} · {t('monitor.system')} {selectedSystem.system_no}</>
+            : t('monitor.noAvailableSystems')}
+        </span>
+        {selectedSystem ? (
+          <span id="booth-system-select-current-status">
+            <StatusBadge
+              className="booth-system-select-status"
+              tone={getStateTone(getSystemState(selectedSystem))}
+            >
+              {t(`monitor.state.${getSystemState(selectedSystem)}`)}
+            </StatusBadge>
+          </span>
+        ) : null}
+        <span aria-hidden="true" className={`booth-system-select-chevron${isOpen ? ' is-open' : ''}`} />
+      </button>
+      {isOpen ? (
+        <div
+          className="booth-system-select-menu"
+          id="booth-system-options"
+          role="listbox"
+          aria-label={t('monitor.systemLabel')}
+        >
+          {systems.map((system, index) => {
+            const state = getSystemState(system)
+            const isSelected = String(system.id) === value
+            return (
+              <button
+                aria-selected={isSelected}
+                className={`booth-system-select-option${isSelected ? ' is-selected' : ''}`}
+                key={system.id}
+                onClick={() => chooseSystem(index)}
+                onKeyDown={(event) => handleOptionKeyDown(event, index)}
+                ref={(element) => { optionRefs.current[index] = element }}
+                role="option"
+                tabIndex={index === activeIndex ? 0 : -1}
+                type="button"
+              >
+                <span className="booth-system-select-name">
+                  {t('monitor.booth')} {system.booth_no} · {t('monitor.system')} {system.system_no}
+                </span>
+                <StatusBadge className="booth-system-option-status" tone={getStateTone(state)}>
+                  {t(`monitor.state.${state}`)}
+                </StatusBadge>
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export default function MonitorHome() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [search, setSearch] = useState('')
+  const [lookupSerial, setLookupSerial] = useState('')
   const [selectedVoter, setSelectedVoter] = useState(null)
   const [selectedSystemId, setSelectedSystemId] = useState('')
   const [notice, setNotice] = useState('')
-
   const boardQuery = useQuery({
     queryKey: ['monitor', 'board'],
     queryFn: monitorApi.getBoard,
-    refetchInterval: POLL_INTERVAL,
+    refetchInterval: () => BOARD_POLL_INTERVAL + Math.floor(Math.random() * BOARD_POLL_JITTER),
   })
-  const waitingQuery = useQuery({
-    queryKey: ['monitor', 'waiting', search],
-    queryFn: () => monitorApi.getWaiting(search),
-    enabled: Boolean(boardQuery.data),
-    refetchInterval: POLL_INTERVAL,
-  })
+  const lookupMutation = useMutation({ mutationFn: monitorApi.findVoter })
 
   const assignMutation = useMutation({
     mutationFn: monitorApi.assignVoter,
     onSuccess: (result) => {
       setNotice(t('monitor.assignedSuccess', {
         name: result.name,
+        serial: result.serial_no,
         booth: result.booth_no,
         system: result.system_no,
       }))
@@ -84,9 +214,6 @@ export default function MonitorHome() {
       .map((system) => ({ ...system, booth_no: booth.booth_no }))),
     [booths],
   )
-  const waitingItems = waitingQuery.data?.items ?? []
-  const actionError = assignMutation.error || resetMutation.error
-
   useEffect(() => {
     if (!selectedVoter) return
     if (!availableSystems.some((system) => String(system.id) === selectedSystemId)) {
@@ -98,6 +225,18 @@ export default function MonitorHome() {
     setNotice('')
     setSelectedVoter(voter)
     setSelectedSystemId(availableSystems[0] ? String(availableSystems[0].id) : '')
+  }
+
+  function handleVoterLookup(event) {
+    event.preventDefault()
+    const serial = lookupSerial.trim()
+    if (!serial) return
+    lookupMutation.mutate(serial)
+  }
+
+  function handleVoterLookupChange(value) {
+    setLookupSerial(value)
+    lookupMutation.reset()
   }
 
   function handleAssign(event) {
@@ -117,21 +256,8 @@ export default function MonitorHome() {
     }
   }
 
-  const headerActions = boardQuery.data ? (
-    <div className="booth-board-context">
-      <span>{boardQuery.data.election_name}</span>
-      {booths.map((booth) => <StatusBadge key={booth.id} tone="neutral">{t('monitor.booth')} {booth.booth_no}</StatusBadge>)}
-    </div>
-  ) : null
-
   return (
-    <>
-      <PageHeader
-        title={t('monitor.title')}
-        description={t('monitor.description')}
-        actions={headerActions}
-      />
-
+    <div className="booth-board-page">
       {boardQuery.isPending ? <section className="booth-operations-card" role="status">{t('monitor.loadingBoard')}</section> : null}
       {boardQuery.isError ? (
         <section className="booth-operations-card booth-operations-error">
@@ -142,7 +268,75 @@ export default function MonitorHome() {
 
       {boardQuery.data ? (
         <div className="booth-operations-layout">
-          <section className="booth-operations-card" aria-labelledby="booth-systems-title">
+            <section className="booth-operations-card booth-voter-lookup-card" aria-labelledby="booth-voter-lookup-title">
+              <div className="booth-section-heading">
+                <div>
+                  <h2 id="booth-voter-lookup-title">{t('monitor.lookupTitle')}</h2>
+                  <p>{t('monitor.lookupDescription')}</p>
+                </div>
+              </div>
+              <form className="booth-voter-lookup-form" onSubmit={handleVoterLookup}>
+                <label className="form-field" htmlFor="booth-voter-lookup-serial">
+                  <span>{t('entry.serialLabel')}</span>
+                  <input
+                    autoComplete="off"
+                    id="booth-voter-lookup-serial"
+                    maxLength={20}
+                    onChange={(event) => handleVoterLookupChange(event.target.value)}
+                    placeholder={t('entry.serialPlaceholder')}
+                    required
+                    value={lookupSerial}
+                  />
+                </label>
+                <button className="button button-primary" disabled={lookupMutation.isPending || !lookupSerial.trim()} type="submit">
+                  {lookupMutation.isPending ? t('entry.searching') : t('monitor.lookupSubmit')}
+                </button>
+              </form>
+              {lookupMutation.isError ? <p className="form-error booth-lookup-error" role="alert">{lookupMutation.error.message}</p> : null}
+              {notice ? <p className="booth-action-success" role="status">{notice}</p> : null}
+              {lookupMutation.data?.voter ? (() => {
+                const voter = lookupMutation.data.voter
+                const statusTone = voter.status === 'ELIGIBLE' ? 'success' : voter.status === 'VOTED' ? 'neutral' : 'warning'
+                const statusLabel = voter.status === 'ELIGIBLE'
+                  ? t('entry.readyToEnter')
+                  : voter.status === 'ENTERED'
+                    ? t('monitor.entered')
+                    : voter.status === 'VOTED'
+                      ? t('entry.alreadyVoted')
+                      : t('entry.atBooth')
+                return (
+                  <article className="entry-voter-result booth-lookup-result" aria-live="polite">
+                    <div className="entry-voter-heading">
+                      <div className="entry-voter-identity">
+                        <div className="entry-voter- -block">
+                          <span>{t('entry.serialLabel')} : <strong>{voter.serial_no}</strong></span>   
+                        </div>
+                        <h3>{voter.name}</h3>
+                        <StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>
+                      </div>
+                      <div className="booth-result-photo-actions">
+                        <VoterPhoto className="entry-voter-photo" name={voter.name} photo={voter.photo} />
+                        <button
+                          className="button button-primary booth-assign-result-button"
+                          disabled={voter.status !== 'ENTERED' || !availableSystems.length || assignMutation.isPending}
+                          onClick={() => selectVoter(voter)}
+                          type="button"
+                        >
+                          {t('monitor.assignSystem')}
+                        </button>
+                      </div>
+                    </div>
+                    <dl className="entry-voter-details">
+                      {voter.father_husband_name ? <div><dt>{t('entry.fatherHusbandName')}</dt><dd>{voter.father_husband_name}</dd></div> : null}
+                      {voter.age ? <div><dt>{t('entry.age')}</dt><dd>{voter.age}</dd></div> : null}
+                      {voter.gender ? <div><dt>{t('entry.gender')}</dt><dd>{voter.gender === 'M' ? t('entry.male') : voter.gender === 'F' ? t('entry.female') : voter.gender}</dd></div> : null}
+                      {voter.address ? <div className="entry-address"><dt>{t('entry.address')}</dt><dd>{voter.address}</dd></div> : null}
+                    </dl>
+                  </article>
+                )
+              })() : null}
+            </section>
+          <section className="booth-operations-card booth-systems-card" aria-labelledby="booth-systems-title">
             <div className="booth-section-heading">
               <div>
                 <h2 id="booth-systems-title">{t('monitor.systemsTitle')}</h2>
@@ -150,6 +344,7 @@ export default function MonitorHome() {
               </div>
               <span className="booth-count">{booths.reduce((total, booth) => total + booth.systems.length, 0)}</span>
             </div>
+            {resetMutation.isError ? <p className="form-error" role="alert">{resetMutation.error.message}</p> : null}
 
             {!booths.some((booth) => booth.systems.length) ? (
               <p className="booth-empty-state">{t('monitor.noSystems')}</p>
@@ -180,7 +375,7 @@ export default function MonitorHome() {
                               <p className="booth-system-availability">{state === 'free' ? t('monitor.available') : t('monitor.noActiveSession')}</p>
                             )}
                             <div className="booth-system-footer">
-                              <span>{system.last_seen_at ? t('monitor.lastSeen', { time: formatTime(system.last_seen_at) }) : t('monitor.neverConnected')}</span>
+                              <span>{system.last_seen_at ? t('monitor.lastSeen', { time: formatIstTime(system.last_seen_at) }) : t('monitor.neverConnected')}</span>
                               {system.status === 'OCCUPIED' && system.voter ? (
                                 <button
                                   className="button button-secondary booth-reset-button"
@@ -201,57 +396,6 @@ export default function MonitorHome() {
               </div>
             )}
           </section>
-
-          <section className="booth-operations-card booth-queue-card" aria-labelledby="booth-queue-title">
-            <div className="booth-section-heading">
-              <div>
-                <h2 id="booth-queue-title">{t('monitor.waitingTitle')}</h2>
-                <p>{t('monitor.waitingDescription')}</p>
-              </div>
-              <span className="booth-count">{waitingItems.length}</span>
-            </div>
-
-            <label className="form-field booth-queue-search" htmlFor="waiting-voter-search">
-              <span>{t('monitor.searchLabel')}</span>
-              <input
-                autoComplete="off"
-                id="waiting-voter-search"
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('monitor.searchPlaceholder')}
-                value={search}
-              />
-            </label>
-
-            {!availableSystems.length ? <p className="booth-empty-state">{t('monitor.noAvailableSystems')}</p> : null}
-            {notice ? <p className="booth-action-success" role="status">{notice}</p> : null}
-            {actionError && !selectedVoter ? <p className="form-error" role="alert">{actionError.message}</p> : null}
-            {waitingQuery.isPending ? <p className="booth-empty-state" role="status">{t('monitor.loadingQueue')}</p> : null}
-            {waitingQuery.isError ? <p className="form-error" role="alert">{waitingQuery.error.message}</p> : null}
-            {!waitingQuery.isPending && !waitingQuery.isError && !waitingItems.length ? (
-              <p className="booth-empty-state">{search ? t('monitor.noSearchResults') : t('monitor.noWaitingVoters')}</p>
-            ) : null}
-
-            <div className="booth-waiting-list">
-              {waitingItems.map((voter) => (
-                <article className="booth-waiting-voter" key={voter.id}>
-                  <div className="booth-waiting-voter-main">
-                    <span className="booth-voter-serial">{voter.serial_no}</span>
-                    <strong>{voter.name}</strong>
-                    {voter.father_husband_name ? <small>{t('monitor.fatherHusbandName')}: {voter.father_husband_name}</small> : null}
-                  </div>
-                  <span className="booth-wait-time">{formatWait(voter.wait_seconds)}</span>
-                  <button
-                    className="button button-primary booth-give-access-button"
-                    disabled={!availableSystems.length || assignMutation.isPending}
-                    onClick={() => selectVoter(voter)}
-                    type="button"
-                  >
-                    {t('monitor.selectVoter')}
-                  </button>
-                </article>
-              ))}
-            </div>
-          </section>
         </div>
       ) : null}
 
@@ -267,18 +411,19 @@ export default function MonitorHome() {
             </div>
             <form className="booth-assign-form" onSubmit={handleAssign}>
               {assignMutation.isError ? <p className="form-error" role="alert">{assignMutation.error.message}</p> : null}
-              <label className="form-field" htmlFor="booth-system-select">
-                <span>{t('monitor.systemLabel')}</span>
-                <select id="booth-system-select" onChange={(event) => setSelectedSystemId(event.target.value)} value={selectedSystemId}>
-                  {availableSystems.map((system) => (
-                    <option key={system.id} value={system.id}>{t('monitor.booth')} {system.booth_no} · {t('monitor.system')} {system.system_no}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="form-field booth-system-select-field">
+                <span id="booth-system-select-label">{t('monitor.systemLabel')}</span>
+                <VotingSystemSelect
+                  systems={availableSystems}
+                  value={selectedSystemId}
+                  onChange={setSelectedSystemId}
+                  t={t}
+                />
+              </div>
               {!availableSystems.length ? <p className="form-error">{t('monitor.noAvailableSystems')}</p> : null}
               <div className="booth-dialog-actions">
                 <button className="button button-secondary" onClick={() => setSelectedVoter(null)} type="button">{t('monitor.cancel')}</button>
-                <button className="button button-primary" disabled={!selectedSystemId || assignMutation.isPending} type="submit">
+                <button className="button button-primary booth-give-access-submit" disabled={!selectedSystemId || assignMutation.isPending} type="submit">
                   {assignMutation.isPending ? t('monitor.assigning') : t('monitor.giveAccess')}
                 </button>
               </div>
@@ -286,6 +431,6 @@ export default function MonitorHome() {
           </section>
         </div>
       ) : null}
-    </>
+    </div>
   )
 }

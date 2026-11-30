@@ -5,10 +5,9 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
-class ElectionSetupRequest(BaseModel):
+class ElectionWriteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    election_id: int | None = Field(default=None, gt=0)
     name: str = Field(min_length=1, max_length=200)
     election_date: date
 
@@ -19,6 +18,7 @@ class ElectionSetupRequest(BaseModel):
         if not name:
             raise ValueError("Election name cannot be empty")
         return name
+
 
 class ElectionOpenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")

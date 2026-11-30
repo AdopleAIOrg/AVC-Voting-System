@@ -1,0 +1,350 @@
+
+
+.page-header-actions-only {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+
+.setup-status-pill {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid #e3e7eb;
+  border-radius: 20px;
+  background: #fff;
+  color: #697583;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.setup-status-pill > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #929ca8;
+}
+
+.setup-status-pill.is-healthy > span {
+  background: #2e7d32;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(350px, 0.85fr);
+  gap: 18px;
+}
+
+.overview-panel {
+  position: relative;
+  display: flex;
+  min-height: 288px;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #1c4a73, #2e668f);
+  color: #fff;
+  box-shadow: 0 12px 26px rgb(31 78 121 / 11%);
+}
+
+.overview-panel::before {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(18 50 78 / 26%), transparent 77%),
+    radial-gradient(ellipse at 80% 8%, rgb(255 255 255 / 12%), transparent 43%);
+  content: '';
+}
+
+.overview-panel-content {
+  position: relative;
+  z-index: 1;
+  width: min(70%, 480px);
+  padding: 30px 34px;
+}
+
+.overview-panel .panel-kicker {
+  color: rgb(255 255 255 / 66%);
+}
+
+.overview-panel h2 {
+  max-width: 370px;
+  margin: 13px 0 9px;
+  font-size: clamp(20px, 2vw, 25px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.overview-panel p {
+  max-width: 385px;
+  margin: 0 0 19px;
+  color: rgb(255 255 255 / 77%);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.overview-panel-graphic {
+  position: absolute;
+  top: 50%;
+  right: 19px;
+  width: 206px;
+  height: 206px;
+  transform: translateY(-50%);
+}
+
+.graphic-ring {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 50%;
+}
+
+.graphic-ring--two {
+  inset: 25px;
+  border-color: rgb(255 255 255 / 23%);
+}
+
+.graphic-center {
+  position: absolute;
+  inset: 57px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+  box-shadow: 0 0 34px rgb(255 255 255 / 8%);
+}
+
+.graphic-check {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 15px;
+  color: #fff;
+  font-size: 25px;
+  transform: rotate(-8deg);
+}
+
+.graphic-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #8ebad8;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 5px rgb(255 255 255 / 8%);
+}
+
+.graphic-dot--one {
+  top: 17px;
+  left: 43px;
+}
+
+.graphic-dot--two {
+  right: 4px;
+  bottom: 63px;
+  width: 7px;
+  height: 7px;
+}
+
+.graphic-dot--three {
+  bottom: 9px;
+  left: 59px;
+  width: 6px;
+  height: 6px;
+}
+
+.checklist-card {
+  padding: 22px 22px 18px;
+  border: 1px solid #e6eaf0;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(31 49 68 / 3%);
+}
+
+.checklist-count {
+  display: inline-flex;
+  min-width: 54px;
+  height: 25px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #f1f4f7;
+  color: #687584;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.setup-checklist {
+  display: grid;
+  gap: 2px;
+  margin: 13px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-checklist li a {
+  display: flex;
+  min-height: 37px;
+  align-items: center;
+  gap: 11px;
+  border-radius: 7px;
+  color: #4e5967;
+  font-size: 11px;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+.setup-checklist li a:hover {
+  color: var(--color-primary);
+  background: #f6f9fc;
+}
+
+.checklist-number {
+  color: #9aa3ad;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.checklist-label {
+  flex: 1;
+}
+
+.checklist-arrow {
+  color: #9aa3ad;
+  font-size: 13px;
+}
+
+.checklist-footnote {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid #edf0f3;
+  color: #808994;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.workspace-preview {
+  margin-top: 31px;
+}
+
+.section-workspace-card {
+  display: flex;
+  min-height: 175px;
+  align-items: center;
+  gap: 17px;
+  padding: 25px;
+  border: 1px solid #e5eaf0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.section-workspace-icon {
+  display: grid;
+  width: 45px;
+  height: 45px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 13px;
+  background: #eaf1f8;
+  color: var(--color-primary);
+}
+
+.section-workspace-card h2 {
+  margin: 4px 0;
+  color: #293b4d;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.section-workspace-card p {
+  margin: 0;
+  color: #74808d;
+  font-size: 12px;
+}
+
+.section-workspace-tag {
+  margin-left: auto;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #f0f4f8;
+  color: #6b7d8e;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (width <= 1180px) {
+  .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checklist-card {
+    min-height: auto;
+  }
+
+  .setup-checklist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+}
+
+@media (width <= 760px) {
+
+  .page-header-actions-only {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .overview-panel {
+    min-height: 300px;
+    align-items: flex-start;
+  }
+
+  .overview-panel-content {
+    width: 100%;
+    padding: 26px 22px;
+  }
+
+  .overview-panel h2,
+  .overview-panel p {
+    max-width: 78%;
+  }
+
+  .overview-panel-graphic {
+    top: auto;
+    right: -36px;
+    bottom: -67px;
+    width: 170px;
+    height: 170px;
+    transform: none;
+  }
+
+  .graphic-center {
+    inset: 47px;
+  }
+
+  .graphic-ring--two {
+    inset: 21px;
+  }
+
+  .setup-checklist {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section-workspace-card {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+
+  .section-workspace-tag {
+    margin-left: 61px;
+  }
+}

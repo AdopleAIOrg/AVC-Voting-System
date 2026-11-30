@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { authApi } from '../api/authApi.js'
+import { monitorApi } from '../api/monitorApi.js'
 import LanguageToggle from '../components/ui/LanguageToggle.jsx'
 import { getRoleLabel } from '../app/roles.js'
 import { useAuthStore } from '../stores/authStore.js'
@@ -50,7 +52,9 @@ export default function PanelLayout() {
   const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
   const isNavigationOpen = useUiStore((state) => state.isNavigationOpen)
+  const isSidebarCollapsed = useUiStore((state) => state.isSidebarCollapsed)
   const closeNavigation = useUiStore((state) => state.closeNavigation)
+  const toggleSidebarCollapsed = useUiStore((state) => state.toggleSidebarCollapsed)
   const navigation = navigationByRole[user?.role] ?? []
   const activeItem = useMemo(
     () =>
@@ -64,6 +68,15 @@ export default function PanelLayout() {
     [location.pathname, navigation],
   )
   const displayName = user?.display_name ?? user?.name ?? user?.username ?? 'Staff'
+  const isBoothStaff = user?.role === 'MONITOR_OFFICER' || user?.role === 'MONITOR_SUPERVISOR'
+  const boardQuery = useQuery({
+    queryKey: ['monitor', 'board'],
+    queryFn: monitorApi.getBoard,
+    enabled: isBoothStaff,
+  })
+  const boothLabel = boardQuery.data?.booths
+    ?.map((booth) => `${t('monitor.booth')} ${booth.booth_no}`)
+    .join(', ')
 
   async function handleSignOut() {
     try {
@@ -78,7 +91,7 @@ export default function PanelLayout() {
   }
 
   return (
-    <div className="staff-app-shell">
+    <div className={`staff-app-shell ${isSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
       {isNavigationOpen ? (
         <button
           className="mobile-nav-backdrop"
@@ -87,32 +100,54 @@ export default function PanelLayout() {
           type="button"
         />
       ) : null}
-      <aside className={`staff-sidebar ${isNavigationOpen ? 'is-open' : ''}`}>
-        <Link className="brand-lockup sidebar-brand" to={navigation[0]?.path ?? '/'}>
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-          </span>
-          <span className="brand-copy">
-            <strong>{t('appName')}</strong>
-            <small>{t('appDescriptor')}</small>
-          </span>
-        </Link>
+      <aside
+        className={`staff-sidebar ${isNavigationOpen ? 'is-open' : ''} ${isSidebarCollapsed ? 'is-collapsed' : ''}`}
+        id="staff-sidebar"
+      >
+        <div className="sidebar-head">
+          <Link
+            aria-label={t('appName')}
+            className="brand-lockup sidebar-brand"
+            to={navigation[0]?.path ?? '/'}
+          >
+            <span className="brand-mark" aria-hidden="true">
+              <span />
+            </span>
+            <span className="brand-copy">
+              <strong>{t('appName')}</strong>
+              <small>{t('appDescriptor')}</small>
+            </span>
+          </Link>
+          <button
+            aria-controls="staff-sidebar"
+            aria-expanded={!isSidebarCollapsed}
+            aria-label={t(isSidebarCollapsed ? 'actions.expandNavigation' : 'actions.collapseNavigation')}
+            className="icon-button sidebar-collapse-button"
+            onClick={toggleSidebarCollapsed}
+            title={t(isSidebarCollapsed ? 'actions.expandNavigation' : 'actions.collapseNavigation')}
+            type="button"
+          >
+            <span aria-hidden="true">{isSidebarCollapsed ? '›' : '‹'}</span>
+          </button>
+        </div>
 
         <div className="sidebar-context">
           <span className="sidebar-context-label">{t('roleWorkspace', { role: getRoleLabel(user?.role) })}</span>
-          {user?.desk_name ? <strong>{user.desk_name}</strong> : null}
+          {boothLabel || user?.desk_name ? <strong>{boothLabel || user.desk_name}</strong> : null}
         </div>
 
         <nav className="sidebar-navigation" aria-label="Main navigation">
           <p className="nav-section-label">Workspace</p>
           {navigation.map((item) => (
             <NavLink
+              aria-label={t(`navigation.${item.key}`)}
               key={item.path}
               className={({ isActive }) =>
                 `nav-link ${isActive ? 'is-active' : ''}`
               }
               end={item.end}
               onClick={closeNavigation}
+              title={isSidebarCollapsed ? t(`navigation.${item.key}`) : undefined}
               to={item.path}
             >
               <span className="nav-icon" aria-hidden="true">

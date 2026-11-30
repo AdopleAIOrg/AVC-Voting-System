@@ -2,14 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 
 import { adminApi } from '../../api/adminApi.js'
-import StatusBadge from '../../components/ui/StatusBadge.jsx'
+import { formatIstDateTime } from '../../utils/dateTime.js'
 
 function formatTimestamp(value) {
   if (!value) return 'Not recorded'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? 'Not recorded'
-    : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+  const timestamp = formatIstDateTime(value)
+  return timestamp === '—' ? 'Not recorded' : timestamp
 }
 
 function formatDuration(milliseconds) {
@@ -35,6 +33,7 @@ export default function ElectionSetup() {
   const queryClient = useQueryClient()
   const [selectedElectionId, setSelectedElectionId] = useState('')
   const [isCreating, setIsCreating] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   const [name, setName] = useState('')
   const [electionDate, setElectionDate] = useState('')
   const [serversConfirmed, setServersConfirmed] = useState(false)
@@ -45,10 +44,16 @@ export default function ElectionSetup() {
     queryFn: adminApi.getElections,
   })
   const elections = electionsQuery.data ?? []
-  const selectedElection = useMemo(
+  const selectedElectionSummary = useMemo(
     () => elections.find((item) => String(item.id) === selectedElectionId) ?? null,
     [elections, selectedElectionId],
   )
+  const electionDetailsQuery = useQuery({
+    queryKey: ['admin', 'election', selectedElectionId],
+    queryFn: () => adminApi.getElection(selectedElectionId),
+    enabled: Boolean(selectedElectionId) && !isCreating,
+  })
+  const selectedElection = electionDetailsQuery.data ?? selectedElectionSummary
   const election = isCreating ? null : selectedElection
 
   useEffect(() => {
@@ -58,14 +63,15 @@ export default function ElectionSetup() {
   }, [elections, selectedElectionId])
 
   useEffect(() => {
-    if (isCreating || !selectedElection) {
+    if (isCreating) {
       setName('')
       setElectionDate('')
       return
     }
-    setName(selectedElection.name ?? '')
-    setElectionDate(selectedElection.election_date ?? '')
-  }, [isCreating, selectedElection])
+    if (isEditing) return
+    setName(selectedElection?.name ?? '')
+    setElectionDate(selectedElection?.election_date ?? '')
+  }, [isCreating, isEditing, selectedElection])
 
   useEffect(() => {
     if (election?.status !== 'OPEN' || !election.start_time) return undefined
@@ -74,14 +80,18 @@ export default function ElectionSetup() {
   }, [election?.id, election?.start_time, election?.status])
 
   const saveMutation = useMutation({
-    mutationFn: adminApi.saveElection,
+    mutationFn: ({ electionId, payload }) => electionId == null
+      ? adminApi.createElection(payload)
+      : adminApi.updateElection(electionId, payload),
     onSuccess: (savedElection) => {
       queryClient.setQueryData(['admin', 'elections'], (current = []) => [
         savedElection,
         ...current.filter((item) => item.id !== savedElection.id),
       ])
+      queryClient.setQueryData(['admin', 'election', String(savedElection.id)], savedElection)
       setSelectedElectionId(String(savedElection.id))
       setIsCreating(false)
+      setIsEditing(false)
       queryClient.invalidateQueries({ queryKey: ['admin', 'election', 'readiness'] })
     },
   })
@@ -99,6 +109,7 @@ export default function ElectionSetup() {
         openedElection,
         ...current.filter((item) => item.id !== openedElection.id),
       ])
+      queryClient.setQueryData(['admin', 'election', String(openedElection.id)], openedElection)
       queryClient.invalidateQueries({ queryKey: ['admin', 'election', 'readiness'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'positions'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'systems'] })
@@ -114,6 +125,7 @@ export default function ElectionSetup() {
         stoppedElection,
         ...current.filter((item) => item.id !== stoppedElection.id),
       ])
+      queryClient.setQueryData(['admin', 'election', String(stoppedElection.id)], stoppedElection)
       queryClient.invalidateQueries({ queryKey: ['admin', 'election', 'readiness'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'positions'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'systems'] })
@@ -136,20 +148,31 @@ export default function ElectionSetup() {
   function handleSubmit(event) {
     event.preventDefault()
     saveMutation.mutate({
-      ...(isCreating ? {} : { election_id: election.id }),
-      name: name.trim(),
-      election_date: electionDate,
+      electionId: isCreating ? null : election.id,
+      payload: {
+        name: name.trim(),
+        election_date: electionDate,
+      },
     })
   }
 
   function beginCreate() {
     setIsCreating(true)
+    setIsEditing(false)
     setServersConfirmed(false)
     saveMutation.reset()
   }
 
-  function cancelCreate() {
+  function beginEdit() {
+    setName(selectedElection?.name ?? '')
+    setElectionDate(selectedElection?.election_date ?? '')
+    setIsEditing(true)
+    saveMutation.reset()
+  }
+
+  function cancelForm() {
     setIsCreating(false)
+    setIsEditing(false)
     saveMutation.reset()
   }
 
@@ -159,7 +182,6 @@ export default function ElectionSetup() {
     name.trim() !== election.name
     || electionDate !== election.election_date
   )
-  const isLocked = election && election.status !== 'DRAFT'
   const checkLabels = {
     positions: 'Positions and vote limits are configured',
     candidates: 'Every position has an active candidate',
@@ -176,14 +198,18 @@ export default function ElectionSetup() {
     <section className="election-setup-card" aria-labelledby="election-details-title">
       <div className="election-setup-heading">
         <div>
-          <p className="eyebrow">ELECTION DETAILS</p>
-          <h2 id="election-details-title">{election?.name ?? (isCreating ? 'Create election' : 'Configure an election')}</h2>
+          <p className="eyebrow" id="election-details-title">ELECTION DETAILS</p>
         </div>
-        {election ? (
-          <StatusBadge tone={election.status === 'DRAFT' ? 'warning' : election.status === 'CLOSED' ? 'neutral' : 'success'}>
-            {election.status}
-          </StatusBadge>
-        ) : null}
+        {!isCreating && !isEditing ? (
+          <>
+            {selectedElection?.status === 'DRAFT' ? (
+              <button className="button button-secondary" onClick={beginEdit} type="button">Edit election</button>
+            ) : null}
+            <button className="button button-secondary" onClick={beginCreate} type="button">Create election</button>
+          </>
+        ) : (
+          <button className="button button-secondary" onClick={cancelForm} type="button">Cancel</button>
+        )}
       </div>
 
       <div className="election-picker-row">
@@ -191,7 +217,7 @@ export default function ElectionSetup() {
           <span>Choose election</span>
           <select
             className="election-picker-select"
-            disabled={isCreating || elections.length === 0}
+            disabled={isCreating || isEditing || elections.length === 0}
             id="election-picker"
             onChange={(event) => setSelectedElectionId(event.target.value)}
             value={selectedElectionId}
@@ -204,12 +230,11 @@ export default function ElectionSetup() {
             ))}
           </select>
         </label>
-        {!isCreating ? (
-          <button className="button button-secondary" onClick={beginCreate} type="button">Create election</button>
-        ) : (
-          <button className="button button-secondary" onClick={cancelCreate} type="button">Cancel</button>
-        )}
       </div>
+
+      {electionDetailsQuery.isError ? (
+        <p className="form-error" role="alert">{electionDetailsQuery.error.message}</p>
+      ) : null}
 
       {election ? (
         <dl className="election-meta-grid">
@@ -224,7 +249,7 @@ export default function ElectionSetup() {
         <p className="election-empty-note">Create an election to configure its schedule.</p>
       )}
 
-      {isCreating || (election && !isLocked) ? (
+      {isCreating || isEditing ? (
         <form className="election-setup-form" id="election-setup-form" onSubmit={handleSubmit}>
           <label className="form-field" htmlFor="election-name">
             <span>Election name</span>
@@ -237,8 +262,6 @@ export default function ElectionSetup() {
           {saveMutation.isError ? <p className="form-error" role="alert">{saveMutation.error.message}</p> : null}
           {saveMutation.isSuccess ? <p className="election-save-success" role="status">Election saved.</p> : null}
         </form>
-      ) : election ? (
-        <p className="election-locked-note">Configuration is locked because this election is no longer a draft.</p>
       ) : null}
 
       {election?.status === 'DRAFT' ? (
@@ -305,11 +328,11 @@ export default function ElectionSetup() {
       <div className="election-status-actions" aria-label="Election status actions">
         <button
           className="button button-secondary election-save-button"
-          disabled={(!isCreating && (!election || Boolean(isLocked))) || saveMutation.isPending}
+          disabled={(!isCreating && (!isEditing || !hasUnsavedChanges)) || saveMutation.isPending}
           form="election-setup-form"
           type="submit"
         >
-          {saveMutation.isPending ? 'Saving…' : 'Draft'}
+          {saveMutation.isPending ? 'Saving…' : isEditing ? 'Save changes' : 'Draft'}
         </button>
         <button
           className="button button-primary election-save-button"

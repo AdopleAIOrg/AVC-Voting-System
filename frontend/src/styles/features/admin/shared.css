@@ -1,0 +1,19 @@
+
+
+.admin-list-header {
+  background: #edf3f8;
+  color: #5e7388;
+  border-bottom-color: #dce5ed;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.admin-list-row {
+  transition: background-color 140ms ease;
+}
+
+.admin-list-row:hover {
+  background-color: #f3f7fa;
+}
