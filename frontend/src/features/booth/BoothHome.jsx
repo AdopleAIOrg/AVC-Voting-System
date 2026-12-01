@@ -269,7 +269,7 @@ export default function BoothHome() {
     return (
       <main className={`booth-voting-screen booth-thank-you${rotationAngle ? ` is-rotated rotation-${rotationAngle}` : ''}`} aria-live="polite">
         <img className="booth-thank-you-image" src={thankYouImage} alt="" />
-        <h1>வாக்களித்தமைக்கு நன்றி</h1>
+        <h1>தாங்கள் வாக்களித்தமைக்கு நன்றி</h1>
       </main>
     )
   }

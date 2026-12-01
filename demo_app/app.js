@@ -1,48 +1,112 @@
-const VOTE_SYMBOL = '../frontend/src/logo/vote_symbol.png'
-const LOGO_IMAGE = '../frontend/src/logo/agaram_mahal.jpg'
-const FLAG_IMAGE = '../frontend/src/logo/avc_flag.jpeg'
-const THANK_YOU_IMAGE = '../frontend/src/logo/thankyou.avif'
+const VOTE_SYMBOL = './logos/vote_symbol.png'
+const LOGO_IMAGE = './logos/agaram_mahal.jpg'
+const FLAG_IMAGE = './logos/avc_flag.jpeg'
+const THANK_YOU_IMAGE = './logos/thankyou.avif'
+const VOTER_IMAGE = './logos/voter.jpg'
 
 const positions = [
   {
     name: 'தலைவர்',
     maxChoices: 1,
-    candidates: ['முருகன்', 'அருண்', 'கார்த்திக்'],
+    candidates: [
+      { name: 'அஜித் குமார்', photoUrl: './logos/demo_photos/AjithKumar - அஜித் குமார்.jpg' },
+      { name: 'அர்ஜுன் தாஸ்', photoUrl: './logos/demo_photos/ArjunDas - அர்ஜுன் தாஸ்.jpg' },
+      { name: 'அருண் விஜய்', photoUrl: './logos/demo_photos/ArunVijay - அருண் விஜய்.jpg' },
+      { name: 'ஆர்யா', photoUrl: './logos/demo_photos/Arya - ஆர்யா.jpg' },
+      { name: 'அசோக் செல்வன்', photoUrl: './logos/demo_photos/Ashok_Selvan - அசோக் செல்வன்.jpg' },
+    ],
   },
   {
     name: 'செயலாளர்',
     maxChoices: 1,
-    candidates: ['சரவணன்', 'கண்ணன்', 'அருணாசலம்', 'பாலாஜி'],
+    candidates: [
+      { name: 'அதர்வா', photoUrl: './logos/demo_photos/Atharvaa - அதர்வா.jpg' },
+      { name: 'பால சரவணன்', photoUrl: './logos/demo_photos/BalaSaravanan - பால சரவணன்.jpg' },
+      { name: 'சார்லி', photoUrl: './logos/demo_photos/Charle - சார்லி.jpg' },
+      { name: 'தனுஷ்', photoUrl: './logos/demo_photos/Dhanush - தனுஷ்.jpg' },
+      { name: 'ஜி. வி. பிரகாஷ் குமார்', photoUrl: './logos/demo_photos/G. V. Prakash Kumar - ஜி. வி. பிரகாஷ் குமார்.jpg' },
+    ],
   },
   {
     name: 'பொருளாளர்',
     maxChoices: 1,
-    candidates: ['விஜயகுமார்', 'மோகன்', 'ஆனந்த்', 'தனபால்'],
+    candidates: [
+      { name: 'கவுண்டமணி', photoUrl: './logos/demo_photos/Goundamani - கவுண்டமணி.jpg' },
+      { name: 'ஹரிஷ் கல்யாண்', photoUrl: './logos/demo_photos/HarishKalyan - ஹரிஷ் கல்யாண்.jpg' },
+      { name: 'ஜெய்', photoUrl: './logos/demo_photos/Jai - ஜெய்.jpg' },
+      { name: 'ஜனகராஜ்', photoUrl: './logos/demo_photos/Janagaraj - ஜனகராஜ்.jpg' },
+      { name: 'ஜெயம் ரவி', photoUrl: './logos/demo_photos/jayam-ravi - ஜெயம் ரவி.jpg' },
+    ],
   },
   {
-    name: 'பெண்கள் தொகுதி',
+    name: 'மகளிர் தொகுதி',
     maxChoices: 5,
-    candidates: ['ஜெயந்தி', 'அமுதா', 'கலைச்செல்வி', 'தேவி', 'மாலதி', 'விஜயா'],
+    candidates: [
+      { name: 'அம்பிகா', photoUrl: './logos/demo_photos/female/Ambika - அம்பிகா.jpg' },
+      { name: 'தேவயானி', photoUrl: './logos/demo_photos/female/Devayani - தேவயானி.jpg' },
+      { name: 'நதியா', photoUrl: './logos/demo_photos/female/Nadhiya - நதியா.jpg' },
+      { name: 'ராதா', photoUrl: './logos/demo_photos/female/Radha - ராதா.jpg' },
+      { name: 'ரம்பா', photoUrl: './logos/demo_photos/female/Rambha - ரம்பா.jpg' },
+      { name: 'ரேவதி', photoUrl: './logos/demo_photos/female/Revathi - ரேவதி.jpg' },
+      { name: 'சாவித்திரி', photoUrl: './logos/demo_photos/female/Savitri - சாவித்திரி.jpg' },
+      { name: 'சினேகா', photoUrl: './logos/demo_photos/female/sneha - சினேகா.jpg' },
+      { name: 'ஸ்ரீவித்யா', photoUrl: './logos/demo_photos/female/Srividya - ஸ்ரீவித்யா.jpg' },
+      { name: 'சுகன்யா', photoUrl: './logos/demo_photos/female/Sukanya - சுகன்யா.jpg' },
+      { name: 'ஊர்வசி', photoUrl: './logos/demo_photos/female/Urvashi - ஊர்வசி.jpg' },
+    ],
   },
   {
     name: 'அன்னதானப்பட்டி',
     maxChoices: 5,
-    candidates: ['குமார்', 'அன்பழகன்', 'ரவி', 'முரளி', 'சண்முகம்', 'பிரபு'],
+    candidates: [
+      { name: 'ஜீவா', photoUrl: './logos/demo_photos/Jeeva - ஜீவா.jpg' },
+      { name: 'காளி வெங்கட்', photoUrl: './logos/demo_photos/KaaliVenkat - காளி வெங்கட்.jpg' },
+      { name: 'கார்த்தி', photoUrl: './logos/demo_photos/Karthi - கார்த்தி.jpg' },
+      { name: 'கவின்', photoUrl: './logos/demo_photos/Kavin - கவின்.jpg' },
+      { name: 'கிஷோர்', photoUrl: './logos/demo_photos/Kishore - கிஷோர்.jpg' },
+      { name: 'கோட்டா சீனிவாச ராவ்', photoUrl: './logos/demo_photos/Kota Srinivasa Rao - கோட்டா சீனிவாச ராவ்.jpg' },
+      { name: 'மணிகண்டன்', photoUrl: './logos/demo_photos/Manikandan - மணிகண்டன்.jpg' },
+      { name: 'மயில்சாமி', photoUrl: './logos/demo_photos/mayilsamy - மயில்சாமி.jpg' },
+      { name: 'மொட்டை ராஜேந்திரன்', photoUrl: './logos/demo_photos/Motta Rajendran - மொட்டை ராஜேந்திரன்.jpg' },
+      { name: 'முனீஸ்காந்த்', photoUrl: './logos/demo_photos/Munishkanth - முனீஸ்காந்த்.jpg' },
+    ],
   },
   {
     name: 'செவ்வாய்ப்பேட்டை',
     maxChoices: 5,
-    candidates: ['சுந்தரி', 'கமலா', 'மீனா', 'லட்சுமி', 'ரேவதி', 'பார்வதி'],
+    candidates: [
+      { name: 'நாசர்', photoUrl: './logos/demo_photos/Nassar - நாசர்.jpg' },
+      { name: 'பாண்டியராஜன்', photoUrl: './logos/demo_photos/Pandiarajan - பாண்டியராஜன்.jpg' },
+      { name: 'பசுபதி', photoUrl: './logos/demo_photos/Pasupathy - பசுபதி.jpg' },
+      { name: 'பொன்னம்பலம்', photoUrl: './logos/demo_photos/Ponnambalam - பொன்னம்பலம்.jpg' },
+      { name: 'பிரபு', photoUrl: './logos/demo_photos/Prabhu - பிரபு.jpg' },
+      { name: 'பிரதீப் ரங்கநாதன்', photoUrl: './logos/demo_photos/Pradeep Ranganathan - பிரதீப் ரங்கநாதன்.jpg' },
+      { name: 'ரகுவரன்', photoUrl: './logos/demo_photos/Raghuvaran - ரகுவரன்.jpg' },
+      { name: 'ரஜினிகாந்த்', photoUrl: './logos/demo_photos/Rajinikanth - ரஜினிகாந்த்.jpg' },
+      { name: 'ராம்கி', photoUrl: './logos/demo_photos/Ramki - ராம்கி.jpg' },
+      { name: 'சம்பத் ராஜ்', photoUrl: './logos/demo_photos/Sampath Raj - சம்பத் ராஜ்.jpg' },
+    ],
   },
   {
     name: 'அரிசிபாளையம்',
     maxChoices: 5,
-    candidates: ['சரவணன்', 'கணேஷ்', 'அருள்', 'பழனிசாமி', 'ரமேஷ்', 'வேலு'],
+    candidates: [
+      { name: 'சந்தானம்', photoUrl: './logos/demo_photos/Santhanam - சந்தானம்.jpg' },
+      { name: 'சிலம்பரசன்', photoUrl: './logos/demo_photos/Silambarasan - சிலம்பரசன்.jpg' },
+      { name: 'சிவகார்த்திகேயன்', photoUrl: './logos/demo_photos/Sivakarthikeyan - சிவகார்த்திகேயன்.jpg' },
+      { name: 'சூரி', photoUrl: './logos/demo_photos/Soori - சூரி.jpg' },
+      { name: 'வையாபுரி', photoUrl: './logos/demo_photos/Vaiyapuri - வையாபுரி.jpg' },
+      { name: 'விஜய் சேதுபதி', photoUrl: './logos/demo_photos/VijaySethupathi - விஜய் சேதுபதி.jpg' },
+      { name: 'விக்ரம்', photoUrl: './logos/demo_photos/Vikram - விக்ரம்.jpg' },
+      { name: 'விஷ்ணு விஷால்', photoUrl: './logos/demo_photos/Vishnu-vishal - விஷ்ணு விஷால்.jpg' },
+      { name: 'விவேக்', photoUrl: './logos/demo_photos/Vivek - விவேக்.jpg' },
+      { name: 'யோகி பாபு', photoUrl: './logos/demo_photos/YogiBabu - யோகி பாபு.jpg' },
+    ],
   },
   
 ].map((position) => ({
   ...position,
-  candidates: [...position.candidates].sort((a, b) => a.localeCompare(b, 'ta', { sensitivity: 'base' })),
+  candidates: [...position.candidates].sort((a, b) => a.name.localeCompare(b.name, 'ta', { sensitivity: 'base' })),
 }))
 
 const state = {
@@ -50,6 +114,7 @@ const state = {
   selectedByPosition: Object.fromEntries(positions.map((position) => [position.name, []])),
   rotation: 0,
   showCompleteDialog: false,
+  dialogType: '',
   submitting: false,
   notice: '',
 }
@@ -61,7 +126,7 @@ const currentElectionYear = Number(new Intl.DateTimeFormat('en', {
 }).format(new Date()))
 const electionDate = new Intl.DateTimeFormat('ta-IN', {
   day: 'numeric',
-  month: 'long',
+  month: 'numeric',
   year: 'numeric',
   timeZone: 'Asia/Kolkata',
 }).format(new Date())
@@ -115,25 +180,29 @@ function renderHeader() {
         <span class="voter-identity-label">வாக்காளர் பெயர் / எண் :</span>
         <strong>முருகன் - 3</strong>
       </div>
-      <div class="voter-avatar" role="img" aria-label="முருகன் புகைப்படம்">மு</div>
+      <img class="voter-avatar" src="${VOTER_IMAGE}" alt="முருகன் புகைப்படம்">
     </section>
   `
 }
 
 function renderCandidate(position, candidate, index) {
-  const selected = selectedFor(position).includes(candidate)
+  const selected = selectedFor(position).includes(candidate.name)
   const limitReached = selectedFor(position).length >= position.maxChoices
   const disabled = !selected && limitReached
   return `
     <div class="candidate-row${selected ? ' is-selected' : ''}${disabled ? ' is-limit-reached' : ''}"
-      data-candidate="${escapeHtml(candidate)}" role="row" tabindex="${disabled ? '-1' : '0'}"
+      data-candidate="${escapeHtml(candidate.name)}" role="row" tabindex="${disabled ? '-1' : '0'}"
       aria-selected="${selected}" aria-disabled="${disabled}">
       <span class="candidate-number" role="cell">${String(index + 1).padStart(2, '0')}</span>
-      <strong class="candidate-name" role="cell">${escapeHtml(candidate)}</strong>
-      <span class="candidate-photo" role="img" aria-label="${escapeHtml(candidate)} புகைப்படம்">${escapeHtml(candidate.slice(0, 1))}</span>
+      <strong class="candidate-name" role="cell">${escapeHtml(candidate.name)}</strong>
+      <span class="candidate-photo" role="img" aria-label="${escapeHtml(candidate.name)} புகைப்படம்">
+        ${candidate.photoUrl
+          ? `<img src="${escapeHtml(candidate.photoUrl)}" alt="">`
+          : escapeHtml(candidate.name.slice(0, 1))}
+      </span>
       <span role="cell">
         <button class="candidate-vote-button${selected ? ' is-selected' : ''}" type="button"
-          data-vote="${escapeHtml(candidate)}" aria-pressed="${selected}" ${disabled ? 'disabled' : ''}>
+          data-vote="${escapeHtml(candidate.name)}" aria-pressed="${selected}" ${disabled ? 'disabled' : ''}>
           ${selected ? `<span>வாக்குப் பதிவு</span><img src="${VOTE_SYMBOL}" alt="">` : `<img src="${VOTE_SYMBOL}" alt="வாக்களி">`}
         </button>
       </span>
@@ -177,17 +246,20 @@ function renderPositionScreen() {
         ${state.notice ? `<span class="demo-notice" role="alert">${escapeHtml(state.notice)}</span>` : ''}
       </footer>
     </main>
-    ${state.showCompleteDialog ? renderCompleteDialog(position) : ''}
+    ${state.showCompleteDialog ? renderCompleteDialog(position, state.rotation) : ''}
   `
 
   bindPositionEvents(position)
 }
 
-function renderCompleteDialog(position) {
+function renderCompleteDialog(position, rotation) {
+  const message = state.dialogType === 'limit'
+    ? `இந்தப் பதவிக்கு அதிகபட்சம் ${tamilChoiceWord(position.maxChoices)} வேட்பாளர்களை மட்டுமே தேர்ந்தெடுக்கலாம்.`
+    : 'இந்தப் பதவிக்கான தேவையான வாக்குகள் தேர்ந்தெடுக்கப்பட்டன.'
   return `
     <div class="modal-backdrop" data-dismiss-modal>
-      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="complete-title">
-        <p id="complete-title">இந்தப் பதவிக்கு அதிகபட்சம் ஐந்து வேட்பாளர்களை மட்டுமே தேர்ந்தெடுக்கலாம்.</p>
+      <section class="modal-card rotation-${rotation}" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+        <p id="complete-title">${escapeHtml(message)}</p>
         <button type="button" data-confirm-position>தேர்ந்தெடுக்கப்பட்டது</button>
       </section>
     </div>
@@ -230,6 +302,7 @@ function bindPositionEvents(position) {
   backdrop?.addEventListener('click', (event) => {
     if (event.target === backdrop) {
       state.showCompleteDialog = false
+      state.dialogType = ''
       renderPositionScreen()
     }
   })
@@ -246,17 +319,29 @@ function toggleCandidate(position, candidate) {
   } else if (selected.length < position.maxChoices) {
     selected.push(candidate)
     state.notice = ''
-    if (selected.length === position.maxChoices) state.showCompleteDialog = true
+    if (selected.length === position.maxChoices) {
+      state.showCompleteDialog = true
+      state.dialogType = 'complete'
+    }
   } else {
-    state.notice = `இந்தப் பதவிக்கு அதிகபட்சம் ${tamilChoiceWord(position.maxChoices)} வேட்பாளர்களை மட்டுமே தேர்ந்தெடுக்கலாம்.`
+    state.notice = ''
+    state.showCompleteDialog = true
+    state.dialogType = 'limit'
   }
   renderPositionScreen()
 }
 
 function confirmPosition() {
   const position = positions[state.positionIndex]
+  if (state.dialogType === 'limit') {
+    state.showCompleteDialog = false
+    state.dialogType = ''
+    renderPositionScreen()
+    return
+  }
   if (selectedFor(position).length !== position.maxChoices) return
   state.showCompleteDialog = false
+  state.dialogType = ''
   if (state.positionIndex < positions.length - 1) {
     state.positionIndex += 1
     renderPositionScreen()
@@ -273,7 +358,7 @@ function submitDemoBallot() {
     app.innerHTML = `
       <main class="demo-screen thank-you-screen${state.rotation ? ` rotation-${state.rotation}` : ''}" aria-live="polite">
         <img src="${THANK_YOU_IMAGE}" alt="">
-        <h1>வாக்களித்தமைக்கு நன்றி</h1>
+        <h1>தாங்கள் வாக்களித்தமைக்கு நன்றி</h1>
       </main>
     `
     window.setTimeout(resetDemo, 5000)
@@ -284,6 +369,7 @@ function resetDemo() {
   state.positionIndex = 0
   state.selectedByPosition = Object.fromEntries(positions.map((position) => [position.name, []]))
   state.showCompleteDialog = false
+  state.dialogType = ''
   state.submitting = false
   state.notice = ''
   renderPositionScreen()
