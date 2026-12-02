@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { boothApi } from '../../api/boothApi.js'
 import thankYouImage from '../../logo/thankyou.avif'
+import thankYouVoice from '../../logo/thankyou_voice.ogg'
 import voteSymbolImage from '../../logo/vote_symbol.png'
 import BallotHeader from '../../components/ui/BallotHeader.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
@@ -111,6 +112,7 @@ export default function BoothHome() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [thankYou, setThankYou] = useState(false)
+  const thankYouAudioRef = useRef(null)
   const [lockedPositionIds, setLockedPositionIds] = useState(() => new Set())
   const [rotationAngle, setRotationAngle] = useState(0)
   const [limitNotice, setLimitNotice] = useState('')
@@ -146,6 +148,19 @@ export default function BoothHome() {
   }, [deviceToken])
 
   useEffect(() => {
+    const audio = new Audio(thankYouVoice)
+    audio.preload = 'auto'
+    audio.muted = true
+    thankYouAudioRef.current = audio
+
+    return () => {
+      audio.pause()
+      audio.currentTime = 0
+      thankYouAudioRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
     if (!deviceToken || thankYou) return undefined
     let stopped = false
     let timerId
@@ -173,6 +188,31 @@ export default function BoothHome() {
       window.clearTimeout(timerId)
     }
   }, [deviceToken, thankYou])
+
+  useEffect(() => {
+    const audio = thankYouAudioRef.current
+    if (!thankYou || !audio) return undefined
+
+    let frameId = window.requestAnimationFrame(() => {
+      frameId = window.requestAnimationFrame(() => {
+        if (!document.querySelector('.booth-thank-you')) return
+        audio.loop = false
+        audio.currentTime = 0
+        audio.muted = false
+        if (audio.paused) {
+          audio.play().catch((error) => console.error('Thank-you audio playback failed', error))
+        }
+      })
+    })
+
+    return () => {
+      window.cancelAnimationFrame(frameId)
+      audio.pause()
+      audio.currentTime = 0
+      audio.muted = true
+      audio.loop = false
+    }
+  }, [thankYou])
 
   useEffect(() => {
     if (!thankYou) return undefined
@@ -238,6 +278,13 @@ export default function BoothHome() {
   const submitBallot = async () => {
     if (submitting) return
     const key = submissionKey || window.crypto.randomUUID()
+    const thankYouAudio = thankYouAudioRef.current
+    if (thankYouAudio) {
+      thankYouAudio.currentTime = 0
+      thankYouAudio.muted = true
+      thankYouAudio.loop = true
+      thankYouAudio.play().catch((error) => console.error('Thank-you audio could not be prepared', error))
+    }
     setSubmissionKey(key)
     setSubmitting(true)
     setSubmitError('')
@@ -248,6 +295,12 @@ export default function BoothHome() {
       })
       setThankYou(true)
     } catch (error) {
+      if (thankYouAudio) {
+        thankYouAudio.pause()
+        thankYouAudio.currentTime = 0
+        thankYouAudio.muted = true
+        thankYouAudio.loop = false
+      }
       setSubmitError(errorMessage(error))
     } finally {
       setSubmitting(false)
