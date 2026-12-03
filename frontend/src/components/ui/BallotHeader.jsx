@@ -1,5 +1,5 @@
-import agaramMahalImage from '../../logo/agaram_mahal.jpg'
-import avcFlagImage from '../../logo/avc_flag.jpeg'
+import agaramMahalImage from '../../assets/images/branding/agaram_mahal.jpg'
+import avcFlagImage from '../../assets/images/branding/avc_flag.jpeg'
 
 export default function BallotHeader({ className = '' }) {
   const electionDay = new Intl.DateTimeFormat('ta-IN', {

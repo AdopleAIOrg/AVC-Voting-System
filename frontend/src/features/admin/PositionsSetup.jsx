@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
+import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
 function nextPositionOrder(positions) {
   const usedOrders = new Set(positions.map((position) => position.display_order))
@@ -12,7 +13,6 @@ function nextPositionOrder(positions) {
 
 export default function PositionsSetup() {
   const queryClient = useQueryClient()
-  const [selectedElectionId, setSelectedElectionId] = useState('')
   const [nameTa, setNameTa] = useState('')
   const [nameEn, setNameEn] = useState('')
   const [minChoices, setMinChoices] = useState('1')
@@ -26,17 +26,12 @@ export default function PositionsSetup() {
     queryKey: ['admin', 'elections'],
     queryFn: adminApi.getElections,
   })
+  const [selectedElectionId, setSelectedElectionId] = useAdminElectionSelection(electionsQuery)
   const elections = electionsQuery.data ?? []
   const selectedElection = useMemo(
     () => elections.find((election) => String(election.id) === selectedElectionId),
     [elections, selectedElectionId],
   )
-
-  useEffect(() => {
-    if (!selectedElectionId && elections.length) {
-      setSelectedElectionId(String(elections[0].id))
-    }
-  }, [elections, selectedElectionId])
 
   const positionsQuery = useQuery({
     queryKey: ['admin', 'positions', selectedElectionId],
@@ -193,6 +188,7 @@ export default function PositionsSetup() {
             <button
               className="button button-primary positions-add-button"
               disabled={isLocked || nextOrder === null}
+              title={isLocked ? 'Position setup is available while the election is a draft.' : nextOrder === null ? 'All seven positions have been added.' : undefined}
               onClick={openCreateForm}
               type="button"
             >
@@ -203,8 +199,7 @@ export default function PositionsSetup() {
 
         {isLocked ? (
           <div className="positions-notice" role="status">Position setup is locked because this election is {electionStatus.toLowerCase()}.</div>
-        ) : null}
-        {nextOrder === null ? (
+        ) : nextOrder === null ? (
           <div className="positions-notice" role="status">All seven positions have been added to this election.</div>
         ) : null}
         {successMessage ? <p className="positions-success" role="status">{successMessage}</p> : null}

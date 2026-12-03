@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
+import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
 const summaryCards = [
   { key: 'total_voters', label: 'Total voters' },
@@ -17,22 +19,12 @@ function genderLabel(gender) {
 }
 
 export default function VoterDashboard() {
-  const [selectedElectionId, setSelectedElectionId] = useState('')
   const electionsQuery = useQuery({
     queryKey: ['admin', 'elections'],
     queryFn: adminApi.getElections,
   })
+  const [selectedElectionId, setSelectedElectionId] = useAdminElectionSelection(electionsQuery)
   const elections = electionsQuery.data ?? []
-
-  useEffect(() => {
-    if (!elections.length) {
-      setSelectedElectionId('')
-      return
-    }
-    if (!elections.some((election) => String(election.id) === selectedElectionId)) {
-      setSelectedElectionId(String(elections[0].id))
-    }
-  }, [elections, selectedElectionId])
 
   const summaryQuery = useQuery({
     queryKey: ['admin', 'dashboard', 'voter-summary', selectedElectionId],
@@ -99,7 +91,7 @@ export default function VoterDashboard() {
       {electionsQuery.isPending ? <p role="status">Loading elections…</p> : null}
       {electionsQuery.isError ? <p className="form-error" role="alert">{electionsQuery.error.message}</p> : null}
       {!electionsQuery.isPending && !electionsQuery.isError && !elections.length ? (
-        <p className="voter-dashboard-empty">Create an election and import voters to see dashboard totals.</p>
+        <p className="voter-dashboard-empty">Create an election and import voters to see dashboard totals. <Link to="/admin/election">Go to Election setup</Link></p>
       ) : null}
 
       {selectedElectionId ? (
@@ -148,7 +140,7 @@ export default function VoterDashboard() {
                   </table>
                 </div>
               ) : (
-                <p className="voter-dashboard-empty">No voters have been imported for this election.</p>
+                <p className="voter-dashboard-empty">No voters have been imported for this election. <Link to="/admin/voters">Go to Voters</Link></p>
               )
             ) : null}
           </div>

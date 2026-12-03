@@ -151,6 +151,9 @@
   flex-direction: column;
   overflow: hidden;
   background: #f5f7fa;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .booth-ballot-header {
@@ -235,6 +238,13 @@
   left: 0;
 }
 
+.booth-forward-hotspot {
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: 0;
+}
+
 .booth-rotate-hotspot {
   right: 0;
 }
@@ -259,6 +269,13 @@
   left: 0;
 }
 
+.booth-voting-screen.rotation-90 .booth-forward-hotspot {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: auto;
+}
+
 .booth-voting-screen.rotation-90 .booth-rotate-hotspot {
   top: 0;
   right: auto;
@@ -269,6 +286,13 @@
   top: auto;
   right: 0;
   bottom: 0;
+  left: auto;
+}
+
+.booth-voting-screen.rotation-180 .booth-forward-hotspot {
+  top: 0;
+  right: 0;
+  bottom: auto;
   left: auto;
 }
 
@@ -284,6 +308,13 @@
   right: 0;
   bottom: auto;
   left: auto;
+}
+
+.booth-voting-screen.rotation-270 .booth-forward-hotspot {
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: 0;
 }
 
 .booth-voting-screen.rotation-270 .booth-rotate-hotspot {
@@ -510,7 +541,7 @@
 
 .booth-candidate-number {
   color: #20374d;
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 700;
   text-align: center;
 }
@@ -724,18 +755,29 @@
 }
 
 .booth-ballot-count {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .booth-ballot-count strong {
+  flex: 0 0 auto;
+  margin-left: auto;
+  order: 1;
   color: #183653;
   font-size: 16px;
+  text-align: right;
 }
 
 .booth-ballot-count span {
+  flex: 1 1 auto;
+  order: 0;
   color: #738191;
-  font-size: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
 }
 
 .booth-ballot-actions {

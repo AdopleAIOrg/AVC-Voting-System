@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { adminApi } from '../../api/adminApi.js'
 import { formatIstDateTime } from '../../utils/dateTime.js'
+import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
 function formatTimestamp(value) {
   if (!value) return 'Not recorded'
@@ -31,7 +32,6 @@ function electionTimer(election, now) {
 
 export default function ElectionSetup() {
   const queryClient = useQueryClient()
-  const [selectedElectionId, setSelectedElectionId] = useState('')
   const [isCreating, setIsCreating] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [name, setName] = useState('')
@@ -43,6 +43,7 @@ export default function ElectionSetup() {
     queryKey: ['admin', 'elections'],
     queryFn: adminApi.getElections,
   })
+  const [selectedElectionId, setSelectedElectionId] = useAdminElectionSelection(electionsQuery)
   const elections = electionsQuery.data ?? []
   const selectedElectionSummary = useMemo(
     () => elections.find((item) => String(item.id) === selectedElectionId) ?? null,
@@ -55,12 +56,6 @@ export default function ElectionSetup() {
   })
   const selectedElection = electionDetailsQuery.data ?? selectedElectionSummary
   const election = isCreating ? null : selectedElection
-
-  useEffect(() => {
-    if (!selectedElectionId && elections.length) {
-      setSelectedElectionId(String(elections[0].id))
-    }
-  }, [elections, selectedElectionId])
 
   useEffect(() => {
     if (isCreating) {
@@ -198,15 +193,15 @@ export default function ElectionSetup() {
     <section className="election-setup-card" aria-labelledby="election-details-title">
       <div className="election-setup-heading">
         <div>
-          <p className="eyebrow" id="election-details-title">ELECTION DETAILS</p>
+          <h2 id="election-details-title">Election details</h2>
         </div>
         {!isCreating && !isEditing ? (
-          <>
+          <div className="election-setup-heading-actions">
             {selectedElection?.status === 'DRAFT' ? (
               <button className="button button-secondary" onClick={beginEdit} type="button">Edit election</button>
             ) : null}
-            <button className="button button-secondary" onClick={beginCreate} type="button">Create election</button>
-          </>
+            <button className="button button-primary" onClick={beginCreate} type="button">Create election</button>
+          </div>
         ) : (
           <button className="button button-secondary" onClick={cancelForm} type="button">Cancel</button>
         )}
@@ -238,8 +233,6 @@ export default function ElectionSetup() {
 
       {election ? (
         <dl className="election-meta-grid">
-          <div><dt>Election name</dt><dd>{election.name}</dd></div>
-          <div><dt>Election date</dt><dd>{election.election_date}</dd></div>
           <div><dt>Started at</dt><dd>{formatTimestamp(election.start_time)}</dd></div>
           <div><dt>Ended at</dt><dd>{election.end_time ? formatTimestamp(election.end_time) : election.status === 'OPEN' ? 'In progress' : 'Not recorded'}</dd></div>
           <div><dt>Election timer</dt><dd aria-live="polite">{electionTimer(election, clockNow)}</dd></div>

@@ -5,7 +5,7 @@ import io
 import re
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import Numeric, case, cast, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -304,10 +304,14 @@ async def list_voters(
         ))
 
     total = await session.scalar(select(func.count()).select_from(VoterRecord).where(*filters)) or 0
+    numeric_serial = case(
+        (VoterRecord.serial_no.op("~")(r"^[0-9]+$"), cast(VoterRecord.serial_no, Numeric(20, 0))),
+        else_=None,
+    )
     voters = await session.scalars(
         select(VoterRecord)
         .where(*filters)
-        .order_by(VoterRecord.serial_no)
+        .order_by(numeric_serial.asc().nulls_last(), VoterRecord.serial_no, VoterRecord.id)
         .offset((page - 1) * page_size)
         .limit(page_size)
     )

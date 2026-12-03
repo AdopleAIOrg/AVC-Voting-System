@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
+import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
 
 const PAGE_SIZE = 50
@@ -72,28 +73,8 @@ function statusTone(status) {
   return 'warning'
 }
 
-function voterPhotoUrl(photo) {
-  const path = String(photo ?? '').trim()
-  if (!path) return ''
-  if (/^https?:\/\//i.test(path) || path.startsWith('/api/')) return path
-
-  const normalizedPath = path.replace(/\\/g, '/').replace(/^\.\//, '')
-  if (normalizedPath.startsWith('/media/')) return `/api${normalizedPath}`
-
-  const mediaMarker = normalizedPath.toLowerCase().lastIndexOf('/media/')
-  if (mediaMarker >= 0) {
-    return `/api/media/${normalizedPath.slice(mediaMarker + '/media/'.length).split('/').map(encodeURIComponent).join('/')}`
-  }
-  if (normalizedPath.toLowerCase().startsWith('media/')) {
-    return `/api/${normalizedPath.split('/').map(encodeURIComponent).join('/')}`
-  }
-  if (/^[a-z]:\//i.test(normalizedPath) || normalizedPath.startsWith('/')) return ''
-  return `/api/media/${normalizedPath.split('/').map(encodeURIComponent).join('/')}`
-}
-
 export default function VotersSetup() {
   const queryClient = useQueryClient()
-  const [selectedElectionId, setSelectedElectionId] = useState('')
   const [csvFile, setCsvFile] = useState(null)
   const [fileSample, setFileSample] = useState(null)
   const [importSummary, setImportSummary] = useState(null)
@@ -104,17 +85,12 @@ export default function VotersSetup() {
     queryKey: ['admin', 'elections'],
     queryFn: adminApi.getElections,
   })
+  const [selectedElectionId, setSelectedElectionId] = useAdminElectionSelection(electionsQuery)
   const elections = electionsQuery.data ?? []
   const selectedElection = useMemo(
     () => elections.find((election) => String(election.id) === selectedElectionId),
     [elections, selectedElectionId],
   )
-
-  useEffect(() => {
-    if (!selectedElectionId && elections.length) {
-      setSelectedElectionId(String(elections[0].id))
-    }
-  }, [elections, selectedElectionId])
 
   useEffect(() => {
     if (!csvFile) {
@@ -237,7 +213,7 @@ export default function VotersSetup() {
             />
           </label>
 
-          <button className="button button-primary voter-import-button" disabled={isLocked || !csvFile || csvFile.size > MAX_CSV_BYTES || importMutation.isPending} type="submit">
+          <button className="button button-primary voter-import-button" disabled={isLocked || !csvFile || csvFile.size > MAX_CSV_BYTES || importMutation.isPending} title={isLocked ? 'Voters can only be imported while the election is a draft.' : !csvFile ? 'Choose a CSV file to import.' : undefined} type="submit">
             {importMutation.isPending ? 'Importing…' : 'Import voters'}
           </button>
         </form>

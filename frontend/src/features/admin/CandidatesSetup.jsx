@@ -4,10 +4,10 @@ import { Link } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
+import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
 export default function CandidatesSetup() {
   const queryClient = useQueryClient()
-  const [selectedElectionId, setSelectedElectionId] = useState('')
   const [selectedPositionId, setSelectedPositionId] = useState('')
   const [nameTa, setNameTa] = useState('')
   const [nameEn, setNameEn] = useState('')
@@ -30,17 +30,12 @@ export default function CandidatesSetup() {
     queryKey: ['admin', 'elections'],
     queryFn: adminApi.getElections,
   })
+  const [selectedElectionId, setSelectedElectionId] = useAdminElectionSelection(electionsQuery)
   const elections = electionsQuery.data ?? []
   const selectedElection = useMemo(
     () => elections.find((election) => String(election.id) === selectedElectionId),
     [elections, selectedElectionId],
   )
-
-  useEffect(() => {
-    if (!selectedElectionId && elections.length) {
-      setSelectedElectionId(String(elections[0].id))
-    }
-  }, [elections, selectedElectionId])
 
   const positionsQuery = useQuery({
     queryKey: ['admin', 'positions', selectedElectionId],
@@ -271,7 +266,7 @@ export default function CandidatesSetup() {
               </select>
             </label>
             <span className="positions-count-badge">{candidates.length} added</span>
-            <button className="button button-primary positions-add-button" disabled={isLocked || !positions.length} onClick={openAddForm} type="button">
+            <button className="button button-primary positions-add-button" disabled={isLocked || !positions.length} onClick={openAddForm} title={isLocked ? 'Candidate setup is available while the election is a draft.' : !positions.length ? 'Add a position first.' : undefined} type="button">
               Add candidate
             </button>
           </div>

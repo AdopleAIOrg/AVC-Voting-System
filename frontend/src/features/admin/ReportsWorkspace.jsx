@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
 import BallotHeader from '../../components/ui/BallotHeader.jsx'
+import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
 const reportTabs = [
   { key: 'TURNOUT', label: 'Turnout' },
@@ -33,6 +34,8 @@ function formatHour(value) {
     ? value
     : new Intl.DateTimeFormat('en-US', {
         timeZone: 'Asia/Kolkata',
+        day: 'numeric',
+        month: 'short',
         hour: 'numeric',
         minute: '2-digit',
         hour12: true,
@@ -130,7 +133,6 @@ function ResultsPrintReport({ election, positions, isOpen, turnoutSummary }) {
 export default function ReportsWorkspace() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [selectedElectionId, setSelectedElectionId] = useState('')
   const [activeTab, setActiveTab] = useState('TURNOUT')
   const [exportJobId, setExportJobId] = useState('')
   const [downloadError, setDownloadError] = useState('')
@@ -141,20 +143,11 @@ export default function ReportsWorkspace() {
     queryFn: adminApi.getElections,
     refetchInterval: 15_000,
   })
+  const [selectedElectionId, setSelectedElectionId] = useAdminElectionSelection(electionsQuery)
   const elections = electionsQuery.data ?? []
   const selectedElection = elections.find((election) => String(election.id) === selectedElectionId) ?? null
   const isClosed = selectedElection?.status === 'CLOSED' || selectedElection?.status === 'PUBLISHED'
   const isOpen = selectedElection?.status === 'OPEN'
-
-  useEffect(() => {
-    if (!elections.length) {
-      setSelectedElectionId('')
-      return
-    }
-    if (!elections.some((election) => String(election.id) === selectedElectionId)) {
-      setSelectedElectionId(String(elections[0].id))
-    }
-  }, [elections, selectedElectionId])
 
   useEffect(() => {
     setExportJobId('')
@@ -233,6 +226,11 @@ export default function ReportsWorkspace() {
     const values = (turnoutQuery.data?.hourly ?? []).flatMap((hour) => [hour.entered, hour.voted])
     return Math.max(1, ...values)
   }, [turnoutQuery.data])
+  const hourlyRows = useMemo(
+    () => [...(turnoutQuery.data?.hourly ?? [])].sort((left, right) =>
+      new Date(left.hour).getTime() - new Date(right.hour).getTime()),
+    [turnoutQuery.data?.hourly],
+  )
   const resultsPositions = resultsQuery.data?.positions ?? []
   const requestedPositionId = searchParams.get('position')
   const selectedPosition = resultsPositions.find(
@@ -416,9 +414,9 @@ export default function ReportsWorkspace() {
                         <span><i className="is-voted" />Voted</span>
                       </div>
                     </div>
-                    {turnoutQuery.data.hourly.length ? (
+                    {hourlyRows.length ? (
                       <div className="report-hourly-chart">
-                        {turnoutQuery.data.hourly.map((hour) => (
+                        {hourlyRows.map((hour) => (
                           <div className="report-hour-column" key={hour.hour}>
                             <div className="report-hour-bars" title={`Entered ${hour.entered}; voted ${hour.voted}`}>
                               <span className="report-hour-series">

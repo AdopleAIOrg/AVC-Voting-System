@@ -198,8 +198,8 @@
 
 .report-hour-column {
   display: grid;
-  flex: 1 0 88px;
-  min-width: 88px;
+  flex: 1 0 108px;
+  min-width: 108px;
   justify-items: center;
   gap: 8px;
 }

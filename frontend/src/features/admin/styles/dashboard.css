@@ -1,11 +1,5 @@
 
 
-.page-header-actions-only {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 16px;
-}
-
 .setup-status-pill {
   display: inline-flex;
   min-height: 32px;
@@ -296,11 +290,6 @@
 }
 
 @media (width <= 760px) {
-
-  .page-header-actions-only {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
 
   .overview-panel {
     min-height: 300px;

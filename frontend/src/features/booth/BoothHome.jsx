@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { boothApi } from '../../api/boothApi.js'
-import thankYouImage from '../../logo/thankyou.avif'
-import thankYouVoice from '../../logo/thankyou_voice.ogg'
-import voteSymbolImage from '../../logo/vote_symbol.png'
+import thankYouImage from '../../assets/images/thankyou.avif'
+import thankYouVoice from '../../assets/audio/thankyou_voice.ogg'
+import voteSymbolImage from '../../assets/images/vote_symbol.png'
 import BallotHeader from '../../components/ui/BallotHeader.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
 
@@ -55,7 +55,14 @@ function getPositionBackgroundColor(positionName) {
   return matchingColor?.[1] || '#fff'
 }
 
-function BallotCornerControls({ rotationAngle, onRotate, onBack, backDisabled = false }) {
+function BallotCornerControls({
+  rotationAngle,
+  onRotate,
+  onBack,
+  onForward,
+  backDisabled = false,
+  forwardDisabled = false,
+}) {
   return (
     <>
       <button
@@ -63,6 +70,13 @@ function BallotCornerControls({ rotationAngle, onRotate, onBack, backDisabled = 
         className="booth-corner-hotspot booth-back-hotspot"
         disabled={backDisabled}
         onClick={onBack}
+        type="button"
+      />
+      <button
+        aria-label="அடுத்த பதவிக்குச் செல்லவும்"
+        className="booth-corner-hotspot booth-forward-hotspot"
+        disabled={forwardDisabled}
+        onClick={onForward}
         type="button"
       />
       <button
@@ -275,6 +289,18 @@ export default function BoothHome() {
     setScreenIndex((index) => Math.max(0, index - 1))
   }
 
+  const navigateForward = () => {
+    if (
+      !currentPosition
+      || submitting
+      || screenIndex >= positions.length - 1
+      || currentSelection.length !== currentPosition.max_choices
+    ) return
+    setConfirmingPositionComplete(false)
+    setLockedPositionIds((previous) => new Set(previous).add(currentPosition.id))
+    setScreenIndex((index) => Math.min(positions.length - 1, index + 1))
+  }
+
   const submitBallot = async () => {
     if (submitting) return
     const key = submissionKey || window.crypto.randomUUID()
@@ -320,7 +346,7 @@ export default function BoothHome() {
 
   if (thankYou) {
     return (
-      <main className={`booth-voting-screen booth-thank-you${rotationAngle ? ` is-rotated rotation-${rotationAngle}` : ''}`} aria-live="polite">
+      <main className={`booth-voting-screen booth-thank-you${rotationAngle ? ` is-rotated rotation-${rotationAngle}` : ''}`} aria-live="polite" onContextMenu={(event) => event.preventDefault()}>
         <img className="booth-thank-you-image" src={thankYouImage} alt="" />
         <h1>தாங்கள் வாக்களித்தமைக்கு நன்றி</h1>
       </main>
@@ -333,6 +359,7 @@ export default function BoothHome() {
         aria-label="Submitting ballot"
         aria-busy="true"
         className={`booth-voting-screen booth-submit-pending${rotationAngle ? ` rotation-${rotationAngle}` : ''}`}
+        onContextMenu={(event) => event.preventDefault()}
       />
     )
   }
@@ -380,20 +407,26 @@ export default function BoothHome() {
 
   if (positions.length !== 7) {
     return (
-      <main className="booth-voting-screen">
+      <main className="booth-voting-screen" onContextMenu={(event) => event.preventDefault()}>
         <p className="booth-error-banner">This election is not configured with seven voting positions. Please contact the administrator.</p>
       </main>
     )
   }
 
   return (
-    <main className={`booth-voting-screen${rotationAngle ? ` is-rotated rotation-${rotationAngle}` : ''}`}>
+    <main className={`booth-voting-screen${rotationAngle ? ` is-rotated rotation-${rotationAngle}` : ''}`} onContextMenu={(event) => event.preventDefault()}>
       <BallotHeader />
       <BallotCornerControls
         rotationAngle={rotationAngle}
         onRotate={() => setRotationAngle((angle) => (angle + 90) % 360)}
         onBack={navigateBack}
+        onForward={navigateForward}
         backDisabled={screenIndex === 0}
+        forwardDisabled={
+          submitting
+          || screenIndex >= positions.length - 1
+          || currentSelection.length !== currentPosition.max_choices
+        }
       />
       <div className="booth-assigned-voter" aria-label="வாக்காளர் விவரங்கள்">
         <div className="booth-assigned-voter-details">
