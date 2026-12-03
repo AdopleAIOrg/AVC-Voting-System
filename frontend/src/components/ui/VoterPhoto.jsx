@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export function voterPhotoUrl(photo) {
+function voterPhotoUrl(photo) {
   const path = String(photo ?? '').trim()
   if (!path) return ''
   if (/^https?:\/\//i.test(path) || path.startsWith('/api/')) return path

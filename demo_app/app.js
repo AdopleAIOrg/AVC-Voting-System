@@ -41,7 +41,7 @@ const positions = [
     ],
   },
   {
-    name: 'மகளிர் பொது ',
+    name: 'மகளிர்',
     maxChoices: 5,
     candidates: [
       { name: 'அம்பிகா', photoUrl: './logos/demo_photos/female/Ambika - அம்பிகா.jpg' },
@@ -135,7 +135,7 @@ const electionDate = new Intl.DateTimeFormat('ta-IN', {
 const totalChoices = positions.reduce((sum, position) => sum + position.maxChoices, 0)
 
 function tamilChoiceWord(count) {
-  return ['', 'ஒரு', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐந்து'][count] || String(count)
+  return ['', 'ஒருவர்', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐவர்'][count] || String(count)
 }
 
 function escapeHtml(value) {
@@ -154,10 +154,20 @@ function selectedFor(position) {
 
 function getPositionTitle(position) {
   const period = `${currentElectionYear}-${currentElectionYear + 3}`
+  const positionName = position.name.trim()
   if (position.maxChoices === 5) {
-    return `${period} ${position.name} தொகுதி`
+    return `${period} ${positionName} தொகுதி`
   }
-  return `${period} ${position.name} பதவிக்கு`
+  return `${period} ${positionName} பதவிக்கு`
+}
+
+function getPositionTitleMarkup(position) {
+  const title = escapeHtml(getPositionTitle(position))
+  const positionLabel = position.maxChoices === 5
+    ? `${position.name.trim()} தொகுதி`
+    : position.name.trim()
+  const escapedPositionLabel = escapeHtml(positionLabel)
+  return title.replace(escapedPositionLabel, `<span class="position-name-emphasis">${escapedPositionLabel}</span>`)
 }
 
 function getInstruction(position) {
@@ -171,7 +181,7 @@ function renderHeader() {
     <header class="masthead">
       <img class="masthead-logo" src="${LOGO_IMAGE}" alt="அகரம் மகால்">
       <div class="masthead-copy">
-        <h1>அகரம் வெள்ளாஞ்செட்டியார் சங்கம்</h1>
+        <h1>அகரம் வெள்ளாஞ் செட்டியார் சங்கம்</h1>
         <p>பதிவு எண் : S. 14/1957 அகரமகால், அன்னதானப்பட்டி, சேலம் - 636 002</p>
         <p>தேர்தல் நாள் : ${electionDate}</p>
       </div>
@@ -179,8 +189,16 @@ function renderHeader() {
     </header>
     <section class="voter-strip" aria-label="வாக்காளர் விவரங்கள்">
       <div class="voter-identity">
-        <span>வாக்காளர் பெயர் : திரு / திருமதி. முருகன்</span>
-        <span>வாக்காளர் எண் : 3</span>
+        <div class="voter-identity-row">
+          <span class="voter-identity-label">வாக்காளர் பெயர்</span>
+          <span class="voter-identity-colon">:</span>
+          <strong>திரு. முருகன் M</strong>
+        </div>
+        <div class="voter-identity-row">
+          <span class="voter-identity-label">வாக்காளர் எண்</span>
+          <span class="voter-identity-colon">:</span>
+          <strong class="voter-number-badge">3909</strong>
+        </div>
       </div>
       <img class="voter-avatar" src="${VOTER_IMAGE}" alt="முருகன் புகைப்படம்">
     </section>
@@ -196,7 +214,7 @@ function renderCandidate(position, candidate, index) {
       data-candidate="${escapeHtml(candidate.name)}" role="row" tabindex="${disabled ? '-1' : '0'}"
       aria-selected="${selected}" aria-disabled="${disabled}">
       <span class="candidate-number" role="cell">${String(index + 1).padStart(2, '0')}</span>
-      <strong class="candidate-name" role="cell">${escapeHtml(candidate.name)}</strong>
+      <strong class="candidate-name" role="cell" title="${escapeHtml(candidate.name)}">${escapeHtml(candidate.name)}</strong>
       <span class="candidate-photo" role="img" aria-label="${escapeHtml(candidate.name)} புகைப்படம்">
         ${candidate.photoUrl
           ? `<img src="${escapeHtml(candidate.photoUrl)}" alt="">`
@@ -216,24 +234,23 @@ function renderPositionScreen() {
   const position = positions[state.positionIndex]
   const selected = selectedFor(position)
   const allSelected = Object.values(state.selectedByPosition).reduce((sum, ids) => sum + ids.length, 0)
-  const committeeSubheading = position.maxChoices === 5
-    ? '<span class="position-category">நிர்வாக குழு உறுப்பினர்கள்</span>'
-    : ''
-
   app.innerHTML = `
     <main class="demo-screen${state.rotation ? ` rotation-${state.rotation}` : ''}">
       ${renderHeader()}
       <button class="corner-control back-control" type="button" aria-label="முந்தைய பதவிக்குச் செல்லவும்" ${state.positionIndex === 0 ? 'disabled' : ''}></button>
+      <button class="corner-control forward-control" type="button" aria-label="அடுத்த பதவிக்குச் செல்லவும்" ${state.positionIndex >= positions.length - 1 || state.submitting || selected.length !== position.maxChoices ? 'disabled' : ''}></button>
       <button class="corner-control rotate-control" type="button" aria-label="திரையைச் சுழற்றவும்"></button>
       <section class="position-area" aria-labelledby="position-title">
-        <h2 class="position-heading" id="position-title">${escapeHtml(getPositionTitle(position))}${committeeSubheading}</h2>
-        <p class="position-instruction">${getInstruction(position)}</p>
+        <h2 class="position-title-line" id="position-title">
+          <span class="position-heading">${getPositionTitleMarkup(position)}</span>
+          <span class="position-instruction">${getInstruction(position)}</span>
+        </h2>
         <div class="candidate-table" role="table" aria-label="${escapeHtml(position.name)} வேட்பாளர்கள்">
           <div class="candidate-table-header" role="row">
             <span role="columnheader">வரிசை எண்</span>
             <span role="columnheader">வேட்பாளர்களின் பெயர்</span>
             <span role="columnheader">புகைப்படம்</span>
-            <span role="columnheader">தேர்ந்தெடுக்க</span>
+            <span role="columnheader">வாக்குப்பதிவு</span>
           </div>
           <div class="candidate-row-list" role="rowgroup" style="--candidate-count:${position.candidates.length}">
             ${position.candidates.map((candidate, index) => renderCandidate(position, candidate, index)).join('')}
@@ -243,7 +260,7 @@ function renderPositionScreen() {
       <footer class="ballot-footer">
         <div class="ballot-count" aria-live="polite">
           <strong>${selected.length} / ${tamilChoiceWord(position.maxChoices)}</strong>
-          <span>இந்தப் பதவியில் தேர்ந்தெடுத்தவை · மொத்தம் ${allSelected} / ${totalChoices}</span>
+          <span>இதுவரை தேர்ந்தெடுக்கப்பட்ட நிர்வாக குழு உறுப்பினர்கள் : ${allSelected} / ${totalChoices}</span>
         </div>
         ${state.notice ? `<span class="demo-notice" role="alert">${escapeHtml(state.notice)}</span>` : ''}
       </footer>
@@ -262,7 +279,7 @@ function renderCompleteDialog(position, rotation) {
     <div class="modal-backdrop" data-dismiss-modal>
       <section class="modal-card rotation-${rotation}" role="dialog" aria-modal="true" aria-labelledby="complete-title">
         <p id="complete-title">${escapeHtml(message)}</p>
-        <button type="button" data-confirm-position><span>தேர்ந்தெடுக்கப்பட்டது</span><img class="confirm-hand-symbol" src="./logos/hand.webp" alt=""></button>
+        <button type="button" data-confirm-position><span>அடுத்த பதவிக்கு வாக்களிக்க இங்கே தொடவும்</span><img class="confirm-hand-symbol" src="./logos/hand.webp" alt=""></button>
       </section>
     </div>
   `
@@ -275,6 +292,16 @@ function bindPositionEvents(position) {
       state.notice = ''
       renderPositionScreen()
     }
+  })
+  app.querySelector('.forward-control').addEventListener('click', () => {
+    if (
+      state.positionIndex >= positions.length - 1
+      || state.submitting
+      || selectedFor(position).length !== position.maxChoices
+    ) return
+    state.positionIndex += 1
+    state.notice = ''
+    renderPositionScreen()
   })
   app.querySelector('.rotate-control').addEventListener('click', () => {
     state.rotation = (state.rotation + 90) % 360

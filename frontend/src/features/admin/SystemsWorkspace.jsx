@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
+import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import { formatIstDateTime } from '../../utils/dateTime.js'
 
@@ -63,7 +64,6 @@ function downloadTokenCsv(csvText, electionId) {
 
 export default function SystemsWorkspace() {
   const queryClient = useQueryClient()
-  const [electionId, setElectionId] = useState('')
   const [deskCount, setDeskCount] = useState('3')
   const [systemCount, setSystemCount] = useState('3')
   const [selectedDeskId, setSelectedDeskId] = useState('')
@@ -77,6 +77,7 @@ export default function SystemsWorkspace() {
   const tokenCardRef = useRef(null)
 
   const electionsQuery = useQuery({ queryKey: ['admin', 'elections'], queryFn: adminApi.getElections })
+  const [electionId, setElectionId] = useAdminElectionSelection(electionsQuery)
   const staffQuery = useQuery({ queryKey: ['admin', 'staff'], queryFn: adminApi.getStaff })
   const elections = electionsQuery.data ?? []
   const selectedElection = useMemo(
@@ -96,10 +97,6 @@ export default function SystemsWorkspace() {
   const visibleDesks = desks.slice((currentBoothPage - 1) * BOOTHS_PER_PAGE, currentBoothPage * BOOTHS_PER_PAGE)
   const isLocked = selectedElection?.status !== 'DRAFT'
   const canIssueDeviceToken = ['DRAFT', 'OPEN'].includes(selectedElection?.status)
-
-  useEffect(() => {
-    if (!electionId && elections.length) setElectionId(String(elections[0].id))
-  }, [elections, electionId])
 
   useEffect(() => {
     if (newlyRegistered.length) {

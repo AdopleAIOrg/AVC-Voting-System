@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { entryApi } from '../../api/entryApi.js'
-import PageHeader from '../../components/ui/PageHeader.jsx'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
 import { formatIstTime } from '../../utils/dateTime.js'

@@ -4,11 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { authApi } from '../api/authApi.js'
+import { adminApi } from '../api/adminApi.js'
 import { monitorApi } from '../api/monitorApi.js'
 import LanguageToggle from '../components/ui/LanguageToggle.jsx'
 import { getRoleLabel } from '../app/roles.js'
 import { useAuthStore } from '../stores/authStore.js'
 import { useUiStore } from '../stores/uiStore.js'
+import { useElectionSelectionStore } from '../stores/electionSelectionStore.js'
+import { useAdminElectionSelection } from '../features/admin/useAdminElectionSelection.js'
 
 const adminNavigation = [
   { key: 'dashboard', path: '/admin', end: true, icon: '◫' },
@@ -74,6 +77,15 @@ export default function PanelLayout() {
     queryFn: monitorApi.getBoard,
     enabled: isBoothStaff,
   })
+  const adminElectionsQuery = useQuery({
+    queryKey: ['admin', 'elections'],
+    queryFn: adminApi.getElections,
+    enabled: user?.role === 'ADMIN',
+  })
+  const [selectedElectionId] = useAdminElectionSelection(adminElectionsQuery)
+  const selectedElection = adminElectionsQuery.data?.find(
+    (election) => String(election.id) === selectedElectionId,
+  )
   const boothLabel = boardQuery.data?.booths
     ?.map((booth) => `${t('monitor.booth')} ${booth.booth_no}`)
     .join(', ')
@@ -85,6 +97,7 @@ export default function PanelLayout() {
       // Clear the local session even if the API is unavailable.
     } finally {
       clearSession()
+      useElectionSelectionStore.getState().clearSelectedElection()
       closeNavigation()
       navigate('/login', { replace: true })
     }
@@ -133,7 +146,9 @@ export default function PanelLayout() {
 
         <div className="sidebar-context">
           <span className="sidebar-context-label">{t('roleWorkspace', { role: getRoleLabel(user?.role) })}</span>
-          {boothLabel || user?.desk_name ? <strong>{boothLabel || user.desk_name}</strong> : null}
+          {user?.role === 'ADMIN'
+            ? <strong title={selectedElection?.name}>{selectedElection?.name ?? 'No election selected'}</strong>
+            : boothLabel || user?.desk_name ? <strong>{boothLabel || user.desk_name}</strong> : null}
         </div>
 
         <nav className="sidebar-navigation" aria-label="Main navigation">
@@ -194,6 +209,13 @@ export default function PanelLayout() {
             <strong>{activeItem ? t(`navigation.${activeItem.key}`) : getRoleLabel(user?.role)}</strong>
           </div>
           <div className="topbar-actions">
+            {user?.role === 'ADMIN' && selectedElection ? (
+              <Link className="topbar-current-election" title="Change election in Election setup" to="/admin/election">
+                <span>Election</span>
+                <strong>{selectedElection.name}</strong>
+                <span className="topbar-current-status">{selectedElection.status}</span>
+              </Link>
+            ) : null}
             <LanguageToggle className="topbar-language" />
           </div>
         </header>
