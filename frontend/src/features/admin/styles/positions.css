@@ -512,6 +512,267 @@
   }
 }
 
+/* stylelint-disable no-descending-specificity, no-duplicate-selectors */
+
+/* Figma positions screen */
+.figma-positions-card {
+  gap: 18px;
+  padding: clamp(20px, 3vw, 30px);
+  border-color: #d9e4f5;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff 0%, #f4f8ff 100%);
+  box-shadow: 0 1px 3px rgb(49 94 166 / 7%);
+}
+
+.figma-positions-card .positions-list-heading {
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.figma-positions-card .positions-list-heading h2 {
+  margin: 0 0 3px;
+  color: #071847;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.figma-positions-card .positions-list-heading p {
+  margin: 0;
+  color: #405679;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.figma-positions-toolbar {
+  align-items: center;
+  gap: 10px;
+}
+
+.figma-election-picker {
+  position: relative;
+  min-width: 180px;
+}
+
+:where(.figma-election-picker) select {
+  height: 40px;
+  padding: 0 32px 0 14px;
+  border-color: #d9e4f5;
+  border-radius: 8px;
+  color: #071847;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.figma-election-chevron {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.figma-position-add-button {
+  display: inline-flex;
+  min-width: 140px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border-color: rgb(255 255 255 / 40%);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #0865f6 0%, #0045ce 100%);
+  box-shadow: 0 1px 3px rgb(49 94 166 / 7%);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.figma-position-add-button img {
+  width: 14px;
+  height: 14px;
+}
+
+.figma-position-list-header,
+.positions-list > .position-list-item {
+  grid-template-columns: 40px minmax(150px, 1.2fr) minmax(150px, 1fr) 100px 82px;
+  gap: 12px;
+}
+
+.figma-position-list-header {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: #edf4fc;
+  color: #071847;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.figma-position-list-header > span:first-child {
+  text-align: left;
+}
+
+.figma-position-list-header > span:nth-child(4),
+.figma-position-list-header > span:last-child {
+  text-align: left;
+}
+
+.figma-positions-card .positions-list {
+  overflow: hidden;
+  border: 1px solid #d9e4f5;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+.figma-positions-card .positions-list > .position-list-item {
+  min-height: 42px;
+  padding: 0 12px;
+  border-bottom-color: #d9e4f5;
+}
+
+.figma-positions-card .positions-list > .position-list-item:nth-child(odd) {
+  background: #fff;
+}
+
+.figma-positions-card .positions-list > .position-list-item:nth-child(even) {
+  background: #f9fcff;
+}
+
+.figma-positions-card .position-order,
+.figma-positions-card .position-list-english,
+.figma-positions-card .position-list-tamil,
+.figma-positions-card .position-choice-limit {
+  overflow: hidden;
+  color: #071847;
+  font-size: 12px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.figma-positions-card .position-order {
+  font-size: 11px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.figma-positions-card .position-list-english {
+  font-weight: 700;
+}
+
+.figma-positions-card .position-list-tamil,
+.figma-positions-card .position-choice-limit {
+  font-weight: 400;
+}
+
+.position-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.position-action-button {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.position-action-button:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.position-action-button img {
+  width: 14px;
+  height: 14px;
+}
+
+.position-edit-button {
+  background: #e6f0ff;
+}
+
+.position-delete-button {
+  background: #ffe8ee;
+}
+
+.position-action-button:not(:disabled):hover {
+  filter: brightness(0.96);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (width <= 760px) {
+  .figma-positions-card .positions-list-heading {
+    flex-direction: column;
+  }
+
+  .figma-positions-toolbar {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .figma-election-picker {
+    flex: 1 1 180px;
+  }
+
+  .figma-position-add-button {
+    flex: 0 0 auto;
+  }
+}
+
+@media (width <= 650px) {
+  .figma-position-list-header {
+    display: none;
+  }
+
+  .figma-positions-card .positions-list {
+    border-top: 1px solid #d9e4f5;
+    border-radius: 8px;
+  }
+
+  .figma-positions-card .positions-list > .position-list-item {
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 74px;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 10px;
+  }
+
+  .figma-positions-card .position-list-tamil {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .figma-positions-card .position-choice-limit {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .figma-positions-card .position-action-buttons {
+    grid-column: 4;
+    grid-row: 1 / span 2;
+  }
+}
+
 @media (max-width: 460px) {
 
   .position-create-actions {
@@ -572,5 +833,42 @@
   .positions-list.candidate-position-list > .candidate-position-row {
     grid-template-columns: 32px 40px minmax(0, 1fr) auto;
     gap: 8px;
+  }
+}
+
+/* Keep the Figma table columns after the legacy responsive defaults above. */
+.figma-position-list-header,
+.figma-positions-card .positions-list > .position-list-item {
+  grid-template-columns: 40px minmax(150px, 1.2fr) minmax(150px, 1fr) 100px 82px;
+  gap: 12px;
+}
+
+.figma-position-list-header {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: #edf4fc;
+  color: #071847;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.figma-positions-card .positions-list > .position-list-item {
+  min-height: 42px;
+  padding: 0 12px;
+}
+
+@media (width <= 650px) {
+  .figma-position-list-header {
+    display: none;
+  }
+
+  .figma-positions-card .positions-list > .position-list-item {
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 74px;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 10px;
   }
 }

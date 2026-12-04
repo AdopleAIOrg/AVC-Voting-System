@@ -43,7 +43,7 @@ export default function AdminSection() {
     <>
       <PageHeader
         title={title}
-        description={config.description}
+        description={section === 'election' ? t('electionSetupDescription') : config.description}
       />
       {section === 'election' ? (
         <ElectionSetup />

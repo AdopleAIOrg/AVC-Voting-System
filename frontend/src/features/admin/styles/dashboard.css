@@ -1,5 +1,3 @@
-
-
 .setup-status-pill {
   display: inline-flex;
   min-height: 32px;
@@ -290,7 +288,6 @@
 }
 
 @media (width <= 760px) {
-
   .overview-panel {
     min-height: 300px;
     align-items: flex-start;
@@ -337,3 +334,889 @@
     margin-left: 61px;
   }
 }
+
+/* Election dashboard design */
+/* stylelint-disable no-descending-specificity -- These overrides apply only inside the dashboard shell. */
+.is-admin-dashboard {
+  --sidebar-width: 276px;
+  --dashboard-ink: #071847;
+  --dashboard-border: #d9e4f5;
+
+  background: #eef4ff;
+  color: var(--dashboard-ink);
+}
+
+.is-admin-dashboard .staff-sidebar {
+  padding: 13px 12px 9px;
+  border-right: 0;
+  background: linear-gradient(180deg, #10274a, #081a37);
+}
+
+.is-admin-dashboard .sidebar-head {
+  align-items: center;
+  padding: 0 6px 20px;
+}
+
+.is-admin-dashboard .sidebar-brand {
+  gap: 10px;
+  padding: 0;
+}
+
+.is-admin-dashboard .brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: #0054e9;
+  box-shadow: none;
+}
+
+.is-admin-dashboard .brand-mark::before,
+.is-admin-dashboard .brand-mark::after {
+  display: none;
+}
+
+.is-admin-dashboard .brand-mark img {
+  width: 34px;
+  height: 34px;
+}
+
+.is-admin-dashboard .brand-copy strong {
+  color: #fff;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.is-admin-dashboard .brand-copy small {
+  color: #d6e3fb;
+  font-size: 10px;
+}
+
+.is-admin-dashboard .sidebar-collapse-button {
+  color: #d6e3fb;
+}
+
+.is-admin-dashboard .sidebar-context {
+  position: relative;
+  min-height: 57px;
+  margin: 0 0 16px;
+  padding: 8px 13px;
+  border-color: #213960;
+  background: #10284b;
+}
+
+.dashboard-workspace-chevron {
+  position: absolute;
+  top: 21px;
+  right: 13px;
+  width: 15px;
+  height: 15px;
+}
+
+.is-admin-dashboard .sidebar-context-label {
+  color: #cdd9f0;
+  font-size: 11px;
+}
+
+.is-admin-dashboard .sidebar-context strong {
+  color: #fff;
+  font-size: 12px;
+}
+
+.is-admin-dashboard .sidebar-navigation {
+  gap: 1px;
+  padding: 0;
+}
+
+.is-admin-dashboard .nav-section-label {
+  display: none;
+}
+
+.is-admin-dashboard .nav-link {
+  min-height: 39px;
+  gap: 15px;
+  padding: 0 17px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 13px;
+}
+
+.is-admin-dashboard .nav-link:hover {
+  color: #fff;
+  background: #203c68;
+}
+
+.is-admin-dashboard .nav-link.is-active {
+  color: #fff;
+  background: linear-gradient(90deg, #0063f6, #1c4fb7);
+}
+
+.is-admin-dashboard .nav-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.is-admin-dashboard .nav-icon img {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.is-admin-dashboard .sidebar-profile {
+  min-height: 59px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 12px;
+  background: #10284b;
+}
+
+.is-admin-dashboard .profile-avatar {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  background: #628ff0;
+  color: #fff;
+}
+
+.is-admin-dashboard .profile-avatar img,
+.dashboard-topbar-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.is-admin-dashboard .profile-avatar b,
+.dashboard-topbar-avatar b {
+  position: relative;
+  z-index: 1;
+}
+
+.is-admin-dashboard .signout-icon img {
+  width: 15px;
+  height: 15px;
+}
+
+.is-admin-dashboard .profile-copy strong {
+  color: #fff;
+  font-size: 12px;
+}
+
+.is-admin-dashboard .profile-copy small {
+  color: #cdd9f0;
+}
+
+.is-admin-dashboard .signout-icon {
+  color: #fff;
+}
+
+.is-admin-dashboard .staff-topbar {
+  height: 60px;
+  padding: 0 24px;
+  border-bottom-color: #dce8fa;
+  background: linear-gradient(90deg, #fff, #f4f7ff);
+}
+
+.dashboard-topbar-menu {
+  display: grid;
+  width: 24px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dashboard-topbar-menu img {
+  width: 21px;
+  height: 21px;
+}
+
+.dashboard-topbar-avatar {
+  position: relative;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #2866bf;
+  box-shadow: 0 2px 7px rgb(22 74 162 / 20%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.is-admin-dashboard .breadcrumb {
+  margin-right: auto;
+  color: #405679;
+  font-size: 12px;
+}
+
+.is-admin-dashboard .breadcrumb strong {
+  color: #071847;
+}
+
+.is-admin-dashboard .topbar-actions {
+  gap: 20px;
+}
+
+.dashboard-global-search {
+  display: flex;
+  width: min(27vw, 384px);
+  height: 36px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  border: 1px solid #cedbfa;
+  border-radius: 25px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(49 94 166 / 7%);
+}
+
+.dashboard-global-search img {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+}
+
+.dashboard-global-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #071847;
+  font-size: 11px;
+}
+
+.dashboard-global-search input::placeholder {
+  color: #071847;
+  opacity: 1;
+}
+
+.dashboard-notification {
+  position: relative;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+}
+
+.dashboard-notification::after {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff3b65;
+  content: none;
+}
+
+.dashboard-notification .dashboard-notification-indicator {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+}
+
+.dashboard-notification img {
+  width: 24px;
+  height: 24px;
+}
+
+.is-admin-dashboard .topbar-language button {
+  font-size: 12px;
+}
+
+.is-admin-dashboard .staff-page-content {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.election-dashboard {
+  min-height: calc(100vh - 60px);
+  background: #eef4ff;
+  font-family: 'Noto Sans', 'Noto Sans Tamil', Arial, sans-serif;
+}
+
+.election-dashboard-welcome {
+  position: relative;
+  height: 135px;
+  overflow: hidden;
+  background: linear-gradient(90deg, #f3f6ff, #ced8fd 30%, #b7c9fe 46%, #8eb6fd 60%, #5686ff);
+}
+
+.election-dashboard-welcome > img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 39.7%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.election-dashboard-welcome-copy {
+  position: relative;
+  z-index: 1;
+  padding: 23px 39px;
+}
+
+.election-dashboard-welcome-copy p {
+  margin: 0 0 3px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.election-dashboard-welcome-copy h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.election-dashboard-welcome-copy span {
+  font-size: 15px;
+}
+
+.election-dashboard-content {
+  display: grid;
+  gap: 14px;
+  padding: 0 20px 20px 28px;
+}
+
+.election-dashboard-election-bar {
+  display: flex;
+  min-height: 80px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 10px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 15px;
+  background: linear-gradient(90deg, #fff, #f7f9ff);
+  box-shadow: 0 3px 8px rgb(49 94 166 / 10%);
+}
+
+.election-dashboard-election-symbol {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 8px;
+  background: #eee8ff;
+}
+
+.election-dashboard-election-symbol img {
+  width: 20px;
+  height: 20px;
+}
+
+.election-dashboard-picker {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+
+.election-dashboard-selector-chevron {
+  position: absolute;
+  right: 3px;
+  bottom: 5px;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.election-dashboard-picker > span,
+.election-dashboard-date small {
+  color: #405679;
+  font-size: 10px;
+}
+
+.election-dashboard-picker select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 22px 3px 0;
+  border: 0;
+  background: transparent;
+  color: #071847;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.election-dashboard-status img {
+  width: 6px;
+  height: 6px;
+}
+
+.election-dashboard-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 9px;
+  background: #edf1f9;
+  color: #405679;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.election-dashboard-status.is-open {
+  background: #e4f7e9;
+  color: #078333;
+}
+
+.election-dashboard-status i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.election-dashboard-date {
+  display: grid;
+  min-width: 140px;
+  gap: 3px;
+  padding-left: 20px;
+  border-left: 1px solid #d9e4f5;
+}
+
+.election-dashboard-date strong {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.election-dashboard-links {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.election-dashboard-links a {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid #d5e1f4;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(49 94 166 / 7%);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.election-dashboard-links a img {
+  width: 14px;
+  height: 14px;
+}
+
+.election-dashboard-links a:last-child {
+  border-color: #8a46ed;
+  background: linear-gradient(#8a46ed, #5715d4);
+  color: #fff;
+}
+
+.election-dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.election-dashboard-metric {
+  display: flex;
+  min-width: 0;
+  min-height: 81px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e4ecfb;
+  border-radius: 15px;
+  background: linear-gradient(90deg, #fff, #fbfdff);
+  box-shadow: 0 3px 8px rgb(49 94 166 / 10%);
+}
+
+.election-dashboard-metric img {
+  width: 50px;
+  height: 50px;
+  flex: 0 0 auto;
+}
+
+.election-dashboard-metric div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.election-dashboard-metric div span {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.election-dashboard-metric strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.election-dashboard-metric.is-turnout {
+  background: linear-gradient(90deg, #fefdff, #f5f0ff);
+  color: #6d28e8;
+}
+
+.election-dashboard-donut {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: conic-gradient(#8a46ed var(--turnout), #ded0ff 0);
+}
+
+.election-dashboard-donut::after {
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 7px;
+  border-radius: 50%;
+  background: #fff;
+  content: '';
+}
+
+.election-dashboard-details {
+  display: grid;
+  grid-template-columns: 1.07fr 1fr;
+  gap: 14px;
+}
+
+.election-dashboard-card {
+  position: relative;
+  min-width: 0;
+  height: 226px;
+  padding: 15px 18px;
+  border: 1px solid #e1eaf8;
+  border-radius: 15px;
+  background: linear-gradient(#fff, #f4f8ff);
+  box-shadow: 0 3px 8px rgb(49 94 166 / 10%);
+}
+
+.election-dashboard-card h2 {
+  margin: 0 0 10px;
+  color: #071847;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.election-dashboard-table-wrap {
+  max-height: 170px;
+  overflow: auto;
+  border-radius: 7px;
+}
+
+.election-dashboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.election-dashboard-table th,
+.election-dashboard-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #e5ebf5;
+  white-space: nowrap;
+}
+
+.election-dashboard-table thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #edf4fc;
+}
+
+.election-dashboard-table thead th {
+  text-align: left;
+}
+
+.election-dashboard-table thead th:not(:first-child),
+.election-dashboard-table td {
+  text-align: center;
+}
+
+.election-dashboard-table tbody tr:nth-child(even) {
+  background: #f9fcff;
+}
+
+.election-dashboard-table tbody tr:nth-child(odd) {
+  background: #fff;
+}
+
+.election-dashboard-table tbody th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.election-dashboard-table tbody td:last-child {
+  font-weight: 700;
+}
+
+.election-dashboard-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.election-dashboard-legend {
+  display: flex;
+  gap: 15px;
+  font-size: 10px;
+}
+
+.election-dashboard-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.election-dashboard-legend img {
+  width: 9px;
+  height: 9px;
+}
+
+.election-dashboard-legend span::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #1262ff;
+  content: none;
+}
+
+.election-dashboard-legend span:last-child::before {
+  background: #028e18;
+}
+
+.election-dashboard-chart {
+  position: relative;
+  height: 165px;
+  padding: 5px 15px 16px 36px;
+}
+
+.election-dashboard-chart-grid {
+  position: absolute;
+  inset: 5px 15px 16px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(25% - 1px),
+    #edf4fc calc(25% - 1px),
+    #edf4fc 25%
+  );
+  color: #405679;
+  font-size: 9px;
+}
+
+.election-dashboard-chart > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.election-dashboard-chart-days {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 36px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 8px;
+}
+
+.election-dashboard-preview-note {
+  position: absolute;
+  right: 18px;
+  top: 49px;
+  margin: 0;
+  color: #657795;
+  font-size: 9px;
+  text-align: right;
+}
+
+@media (width <= 1250px) {
+  .dashboard-global-search {
+    width: min(24vw, 300px);
+  }
+
+  .election-dashboard-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .election-dashboard-details {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (width <= 950px) {
+  .dashboard-global-search {
+    display: none;
+  }
+
+  .election-dashboard-election-bar {
+    flex-wrap: wrap;
+  }
+
+  .election-dashboard-links {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (width <= 760px) {
+  .is-admin-dashboard {
+    --sidebar-width: 0px;
+  }
+
+  .is-admin-dashboard .staff-sidebar {
+    width: min(84vw, 300px);
+  }
+
+  .is-admin-dashboard .staff-topbar {
+    height: 60px;
+    padding: 0 14px;
+  }
+
+  .is-admin-dashboard .topbar-actions {
+    margin-left: auto;
+    gap: 8px;
+  }
+
+  .election-dashboard-welcome {
+    height: 130px;
+  }
+
+  .election-dashboard-welcome-copy {
+    padding: 23px 16px;
+  }
+
+  .election-dashboard-welcome-copy h1 {
+    font-size: 20px;
+  }
+
+  .election-dashboard-welcome-copy span {
+    display: block;
+    max-width: 60%;
+    font-size: 11px;
+  }
+
+  .election-dashboard-content {
+    padding: 0 14px 18px;
+  }
+
+  .election-dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .election-dashboard-date {
+    min-width: auto;
+  }
+}
+
+@media (width <= 480px) {
+  .election-dashboard-welcome > img {
+    object-position: 60% center;
+    opacity: 0.75;
+  }
+
+  .election-dashboard-metrics {
+    gap: 8px;
+  }
+
+  .election-dashboard-metric {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .election-dashboard-metric img {
+    width: 36px;
+    height: 36px;
+  }
+
+  .election-dashboard-metric strong {
+    font-size: 20px;
+  }
+
+  .election-dashboard-metric div span {
+    font-size: 8px;
+  }
+
+  .election-dashboard-links {
+    flex-wrap: wrap;
+  }
+
+  .election-dashboard-card {
+    padding: 13px;
+  }
+
+  .election-dashboard-legend {
+    display: none;
+  }
+}
+
+@media (width <= 800px) {
+  .is-admin-dashboard {
+    --sidebar-width: 0px;
+  }
+
+  .is-admin-dashboard .staff-sidebar {
+    width: min(84vw, 300px);
+    transform: translateX(-105%);
+  }
+
+  .is-admin-dashboard .staff-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .is-admin-dashboard .staff-main-column {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .is-admin-dashboard .mobile-menu-button {
+    display: inline-grid;
+  }
+
+  .is-admin-dashboard .dashboard-topbar-menu,
+  .is-admin-dashboard .dashboard-topbar-avatar {
+    display: none;
+  }
+
+  .is-admin-dashboard .mobile-nav-backdrop {
+    display: block;
+  }
+
+  .is-admin-dashboard .sidebar-collapse-button {
+    display: none;
+  }
+
+  .is-admin-dashboard .topbar-actions {
+    margin-left: auto;
+  }
+}
+/* stylelint-enable no-descending-specificity */

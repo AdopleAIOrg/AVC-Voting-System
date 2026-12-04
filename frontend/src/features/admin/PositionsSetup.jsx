@@ -3,6 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
+import chevronIcon from './assets/positions/chevron.svg'
+import editIcon from './assets/positions/edit.svg'
+import plusIcon from './assets/positions/plus.svg'
+import trashIcon from './assets/positions/trash.svg'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
 function nextPositionOrder(positions) {
@@ -159,15 +163,17 @@ export default function PositionsSetup() {
 
   return (
     <div className="positions-setup-layout">
-      <section className="positions-list-card" aria-labelledby="positions-list-title">
+      <section className="positions-list-card figma-positions-card" aria-labelledby="positions-list-title">
         <div className="positions-list-heading">
           <div>
-            <h2 id="positions-list-title">Positions for {selectedElection?.name}</h2>
+            <h2 id="positions-list-title">Positions</h2>
+            <p>Manage election positions and vote limits.</p>
           </div>
-          <div className="positions-list-toolbar">
-            <label className="positions-election-picker" htmlFor="position-election-picker">
-              <span>Election</span>
+          <div className="positions-list-toolbar figma-positions-toolbar">
+            <label className="positions-election-picker figma-election-picker" htmlFor="position-election-picker">
+              <span className="visually-hidden">Election</span>
               <select
+                aria-label="Election"
                 id="position-election-picker"
                 onChange={(event) => {
                   setSelectedElectionId(event.target.value)
@@ -183,16 +189,17 @@ export default function PositionsSetup() {
                   </option>
                 ))}
               </select>
+              <img aria-hidden="true" className="figma-election-chevron" src={chevronIcon} />
             </label>
-            <span className="positions-count-badge">{positions.length} / 7 added</span>
             <button
-              className="button button-primary positions-add-button"
+              className="button button-primary positions-add-button figma-position-add-button"
               disabled={isLocked || nextOrder === null}
               title={isLocked ? 'Position setup is available while the election is a draft.' : nextOrder === null ? 'All seven positions have been added.' : undefined}
               onClick={openCreateForm}
               type="button"
             >
-              Add position
+              <img alt="" src={plusIcon} />
+              Add Position
             </button>
           </div>
         </div>
@@ -206,10 +213,11 @@ export default function PositionsSetup() {
 
         {positions.length ? (
           <>
-          <div className="admin-list-header position-list-header" aria-hidden="true">
+          <div className="admin-list-header position-list-header figma-position-list-header" aria-hidden="true">
             <span>No.</span>
-            <span>Position</span>
-            <span>Vote limit</span>
+            <span>Position (English)</span>
+            <span lang="ta">Position (தமிழ்)</span>
+            <span>Vote Limit</span>
             <span>Action</span>
           </div>
           <ol className="positions-list">
@@ -219,25 +227,34 @@ export default function PositionsSetup() {
               .map((position, index) => (
                 <li className="position-list-item admin-list-row" key={position.id}>
                   <span className="position-order">{String(index + 1).padStart(2, '0')}</span>
-                  <div className="position-list-name">
-                    <strong>{position.name_en}</strong>
-                    <span className="position-name-separator" aria-hidden="true">-</span>
-                    <span lang="ta" dir="auto">{position.name_ta}</span>
-                  </div>
+                  <strong className="position-list-english">{position.name_en}</strong>
+                  <span className="position-list-tamil" lang="ta" dir="auto">{position.name_ta}</span>
                   <span className="position-choice-limit">
                     {position.min_choices === position.max_choices
                       ? `${position.max_choices} vote${position.max_choices === 1 ? '' : 's'}`
                       : `${position.min_choices}–${position.max_choices} votes`}
                   </span>
-                  <button
-                    aria-label={`Update ${position.name_en}`}
-                    className="button button-secondary position-update-button"
-                    disabled={isLocked}
-                    onClick={() => openUpdateForm(position)}
-                    type="button"
-                  >
-                    Update
-                  </button>
+                  <div className="position-action-buttons">
+                    <button
+                      aria-label={`Update ${position.name_en}`}
+                      className="position-action-button position-edit-button"
+                      disabled={isLocked}
+                      onClick={() => openUpdateForm(position)}
+                      title={`Update ${position.name_en}`}
+                      type="button"
+                    >
+                      <img alt="" src={editIcon} />
+                    </button>
+                    <button
+                      aria-label={`Delete ${position.name_en}`}
+                      className="position-action-button position-delete-button"
+                      disabled
+                      title="Delete is not available for configured positions yet."
+                      type="button"
+                    >
+                      <img alt="" src={trashIcon} />
+                    </button>
+                  </div>
                 </li>
               ))}
           </ol>

@@ -1,0 +1,510 @@
+.is-admin-election .staff-page-content {
+  min-height: calc(100vh - 60px);
+  padding: 10px clamp(18px, 3vw, 42px) 28px;
+  border: 2px solid #d9e4f5;
+  border-top: 0;
+  border-radius: 0 0 34px 34px;
+  background: linear-gradient(180deg, #fff 0%, #f4f8ff 100%);
+}
+
+.is-admin-election .dashboard-topbar-menu img {
+  width: 24px;
+  height: 24px;
+}
+
+.is-admin-election .page-header {
+  margin: 0 4px 28px;
+}
+
+.is-admin-election .page-header h1 {
+  color: #071847;
+  font-size: clamp(30px, 3vw, 43px);
+  font-weight: 750;
+  line-height: 1.2;
+  text-transform: capitalize;
+}
+
+.is-admin-election .breadcrumb strong {
+  text-transform: capitalize;
+}
+
+.is-admin-election .page-header-description {
+  margin-top: 3px;
+  color: #405679;
+  font-size: 18px;
+}
+
+.is-admin-election .election-setup-card {
+  display: grid;
+  min-height: 562px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 78px 118px 209px auto auto;
+  gap: 0 32px;
+  padding: 19px clamp(20px, 3vw, 38px) 35px;
+  border: 2px solid #d9e4f5;
+  border-radius: 29px;
+  background: #fff;
+  box-shadow: 0 3px 9px rgb(49 94 166 / 7%);
+  color: #071847;
+}
+
+.is-admin-election .election-setup-heading {
+  min-height: 78px;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  padding: 0 5px 17px;
+  border-bottom: 1px solid #d9e4f5;
+}
+
+.is-admin-election .election-setup-heading h2 {
+  color: #071847;
+  font-size: 29px;
+  font-weight: 750;
+}
+
+.is-admin-election .election-setup-heading-actions {
+  gap: 16px;
+}
+
+.is-admin-election .button {
+  min-height: 48px;
+  border-radius: 12px;
+  box-shadow: 0 2px 7px rgb(49 94 166 / 8%);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.is-admin-election .button-secondary {
+  border: 2px solid #d9e4f5;
+  background: #fff;
+  color: #071847;
+}
+
+.is-admin-election .button-primary {
+  border: 2px solid #8ab4fa;
+  background: linear-gradient(180deg, #0865f6, #0045ce);
+  color: #fff;
+}
+
+.is-admin-election .button-danger {
+  border: 2px solid #ff8386;
+  background: linear-gradient(180deg, #e62b33, #ce0714);
+  color: #fff;
+}
+
+.is-admin-election .button:disabled {
+  box-shadow: none;
+  opacity: 0.48;
+}
+
+.is-admin-election .election-picker-row {
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  margin: 14px 0 0 8px;
+}
+
+.is-admin-election .form-field {
+  gap: 7px;
+  color: #071847;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.is-admin-election .election-picker-row .form-field {
+  position: relative;
+  width: 100%;
+}
+
+.is-admin-election .form-field input,
+.is-admin-election .form-field select {
+  min-height: 54px;
+  padding: 0 16px;
+  border: 2px solid #d9e4f5;
+  border-radius: 11px;
+  background: #fff;
+  color: #071847;
+  font-size: 17px;
+  font-weight: 550;
+}
+
+.is-admin-election .election-picker-select {
+  padding-right: 45px;
+  appearance: none;
+}
+
+.is-admin-election .election-picker-chevron {
+  position: absolute;
+  right: 17px;
+  bottom: 15px;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+
+.is-admin-election .election-picker-select:disabled + .election-picker-chevron {
+  opacity: 0.5;
+}
+
+.is-admin-election .election-name-display {
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 3;
+  align-self: start;
+  margin: 9px 0 0 8px;
+}
+
+.is-admin-election .election-name-display input[readonly] {
+  cursor: default;
+}
+
+.is-admin-election .election-meta-grid {
+  display: grid;
+  min-width: 0;
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  align-self: start;
+  margin: 10px 0 0;
+  padding-left: 19px;
+  border-left: 2px solid #d9e4f5;
+}
+
+.is-admin-election .election-meta-grid > div {
+  min-height: 74px;
+  align-content: center;
+  gap: 4px;
+  padding: 9px 19px;
+  border: 0;
+  border-radius: 12px;
+  background: #e6f0ff;
+}
+
+.is-admin-election .election-meta-grid dt {
+  color: #405679;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.is-admin-election .election-meta-grid dd {
+  color: #071847;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.is-admin-election .election-meta-grid > div:nth-child(3) dd {
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.is-admin-election .election-status-pill {
+  display: inline-flex;
+  min-height: 27px;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 11px;
+  border: 1px solid #d9e4f5;
+  border-radius: 16px;
+  background: #edf2fa;
+  color: #405679;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.is-admin-election .election-status-pill.is-open {
+  background: #e6f7e9;
+  color: #008a30;
+}
+
+.is-admin-election .election-status-pill img,
+.is-admin-election .election-status-pill i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.is-admin-election .election-setup-form {
+  display: grid;
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 3;
+  grid-template-columns: 1fr;
+  gap: 17px;
+  align-self: start;
+  margin: 9px 0 0 8px;
+}
+
+.is-admin-election .election-readiness,
+.is-admin-election .election-empty-note,
+.is-admin-election .election-setup-card > .form-error {
+  grid-column: 1 / -1;
+}
+
+.is-admin-election .election-readiness {
+  grid-row: 4;
+  margin-top: 22px;
+  border-top-color: #d9e4f5;
+}
+
+.is-admin-election .election-status-actions {
+  grid-column: 1 / -1;
+  grid-row: 5;
+  gap: 15px;
+  align-self: end;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #d9e4f5;
+}
+
+.is-admin-election .election-status-actions .button {
+  min-width: 145px;
+  min-height: 52px;
+}
+
+@media (width <= 1050px) {
+  .is-admin-election .election-setup-card {
+    gap: 0 16px;
+    padding-inline: 22px;
+  }
+
+  .is-admin-election .election-meta-grid {
+    padding-left: 14px;
+  }
+}
+
+@media (width <= 900px) {
+  .is-admin-election .election-setup-card {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+  }
+
+  .is-admin-election .election-picker-row,
+  .is-admin-election .election-name-display,
+  .is-admin-election .election-setup-form,
+  .is-admin-election .election-meta-grid {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .is-admin-election .election-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 20px 0 0;
+    padding: 17px 0 0;
+    border-top: 1px solid #d9e4f5;
+    border-left: 0;
+  }
+
+  .is-admin-election .election-readiness,
+  .is-admin-election .election-status-actions {
+    grid-row: auto;
+  }
+}
+
+@media (width <= 560px) {
+  .is-admin-election .staff-page-content {
+    padding: 23px 14px;
+  }
+
+  .is-admin-election .page-header h1 {
+    font-size: 30px;
+  }
+
+  .is-admin-election .page-header-description {
+    font-size: 14px;
+  }
+
+  .is-admin-election .election-setup-card {
+    padding: 17px 15px 20px;
+    border-radius: 20px;
+  }
+
+  .is-admin-election .election-setup-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .is-admin-election .election-setup-heading h2 {
+    font-size: 23px;
+  }
+
+  .is-admin-election .election-meta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .is-admin-election .election-status-actions .button {
+    min-width: 0;
+    font-size: 14px;
+  }
+}
+
+/* Keep Election Setup aligned with the compact admin screen scale. */
+.is-admin-election .staff-page-content {
+  padding: 22px clamp(18px, 2.4vw, 32px) 26px;
+  border-width: 1px;
+  border-radius: 0 0 15px 15px;
+}
+
+.is-admin-election .page-header {
+  margin: 0 0 18px;
+}
+
+.is-admin-election .page-header h1 {
+  font-size: clamp(26px, 2.2vw, 30px);
+}
+
+.is-admin-election .page-header-description {
+  font-size: 13px;
+}
+
+.is-admin-election .election-setup-card {
+  min-height: auto;
+  gap: 0 22px;
+  padding: 18px 24px 24px;
+  border-width: 1px;
+  border-radius: 15px;
+}
+
+.is-admin-election .election-setup-heading {
+  min-height: 62px;
+  padding: 0 4px 13px;
+}
+
+.is-admin-election .election-setup-heading h2 {
+  font-size: 21px;
+}
+
+.is-admin-election .election-setup-heading-actions {
+  gap: 10px;
+}
+
+.is-admin-election .button {
+  min-height: 40px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.is-admin-election .button-secondary,
+.is-admin-election .button-primary,
+.is-admin-election .button-danger {
+  border-width: 1px;
+}
+
+.is-admin-election .form-field {
+  gap: 5px;
+  font-size: 13px;
+}
+
+.is-admin-election .form-field input,
+.is-admin-election .form-field select {
+  min-height: 42px;
+  padding: 0 12px;
+  border-width: 1px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.is-admin-election .election-picker-row,
+.is-admin-election .election-name-display,
+.is-admin-election .election-setup-form {
+  margin-left: 6px;
+}
+
+.is-admin-election .election-picker-row {
+  margin-top: 10px;
+}
+
+.is-admin-election .election-name-display,
+.is-admin-election .election-setup-form {
+  margin-top: 7px;
+}
+
+.is-admin-election .election-picker-chevron {
+  right: 12px;
+  bottom: 12px;
+  width: 16px;
+  height: 16px;
+}
+
+.is-admin-election .election-meta-grid {
+  gap: 8px;
+  margin-top: 8px;
+  padding-left: 16px;
+  border-left-width: 1px;
+}
+
+.is-admin-election .election-meta-grid > div {
+  min-height: 58px;
+  padding: 8px 14px;
+  border-radius: 9px;
+}
+
+.is-admin-election .election-meta-grid dt {
+  font-size: 11px;
+}
+
+.is-admin-election .election-meta-grid dd {
+  font-size: 13px;
+}
+
+.is-admin-election .election-meta-grid > div:nth-child(3) dd {
+  font-size: 15px;
+}
+
+.is-admin-election .election-status-pill {
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: 11px;
+}
+
+.is-admin-election .election-readiness {
+  margin-top: 16px;
+}
+
+.is-admin-election .election-status-actions {
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+.is-admin-election .election-status-actions .button {
+  min-width: 112px;
+  min-height: 42px;
+}
+
+@media (width > 900px) {
+  .is-admin-election .election-setup-card {
+    grid-template-rows: 62px 100px 162px auto auto;
+  }
+}
+
+@media (width <= 560px) {
+  .is-admin-election .staff-page-content {
+    padding: 16px 14px 22px;
+  }
+
+  .is-admin-election .page-header h1 {
+    font-size: 26px;
+  }
+
+  .is-admin-election .page-header-description {
+    font-size: 13px;
+  }
+
+  .is-admin-election .election-setup-card {
+    padding: 16px 15px 20px;
+    border-radius: 12px;
+  }
+
+  .is-admin-election .election-setup-heading h2 {
+    font-size: 19px;
+  }
+
+  .is-admin-election .election-status-actions .button {
+    min-width: 0;
+    font-size: 12px;
+  }
+}

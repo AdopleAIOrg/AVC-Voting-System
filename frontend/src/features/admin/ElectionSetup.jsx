@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { adminApi } from '../../api/adminApi.js'
 import { formatIstDateTime } from '../../utils/dateTime.js'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
+import electionChevron from './assets/election/chevron.svg'
+import openStatusDot from './assets/election/status-dot.svg'
 
 function formatTimestamp(value) {
   if (!value) return 'Not recorded'
@@ -193,23 +195,26 @@ export default function ElectionSetup() {
     <section className="election-setup-card" aria-labelledby="election-details-title">
       <div className="election-setup-heading">
         <div>
-          <h2 id="election-details-title">Election details</h2>
+          <h2 id="election-details-title">Election Details</h2>
         </div>
         {!isCreating && !isEditing ? (
           <div className="election-setup-heading-actions">
             {selectedElection?.status === 'DRAFT' ? (
-              <button className="button button-secondary" onClick={beginEdit} type="button">Edit election</button>
+              <button className="button button-secondary" onClick={beginEdit} type="button">Update Election</button>
             ) : null}
-            <button className="button button-primary" onClick={beginCreate} type="button">Create election</button>
+            <button className="button button-primary" onClick={beginCreate} type="button">Create Election</button>
           </div>
         ) : (
-          <button className="button button-secondary" onClick={cancelForm} type="button">Cancel</button>
+          <div className="election-setup-heading-actions">
+            <button className="button button-secondary" onClick={cancelForm} type="button">Cancel</button>
+            <button className="button button-primary" form="election-setup-form" type="submit">{isEditing ? 'Update Election' : 'Create Election'}</button>
+          </div>
         )}
       </div>
 
       <div className="election-picker-row">
         <label className="form-field" htmlFor="election-picker">
-          <span>Choose election</span>
+          <span>Choose Election *</span>
           <select
             className="election-picker-select"
             disabled={isCreating || isEditing || elections.length === 0}
@@ -224,6 +229,7 @@ export default function ElectionSetup() {
               </option>
             ))}
           </select>
+          <img className="election-picker-chevron" src={electionChevron} alt="" />
         </label>
       </div>
 
@@ -231,12 +237,19 @@ export default function ElectionSetup() {
         <p className="form-error" role="alert">{electionDetailsQuery.error.message}</p>
       ) : null}
 
+      {!isCreating && !isEditing && election ? (
+        <label className="form-field election-name-display" htmlFor="election-name-display">
+          <span>Election Name *</span>
+          <input id="election-name-display" readOnly value={election.name} />
+        </label>
+      ) : null}
+
       {election ? (
         <dl className="election-meta-grid">
-          <div><dt>Started at</dt><dd>{formatTimestamp(election.start_time)}</dd></div>
-          <div><dt>Ended at</dt><dd>{election.end_time ? formatTimestamp(election.end_time) : election.status === 'OPEN' ? 'In progress' : 'Not recorded'}</dd></div>
-          <div><dt>Election timer</dt><dd aria-live="polite">{electionTimer(election, clockNow)}</dd></div>
-          <div><dt>Current status</dt><dd>{election.status}</dd></div>
+          <div><dt>Started At</dt><dd>{formatTimestamp(election.start_time)}</dd></div>
+          <div><dt>Ended At</dt><dd>{election.end_time ? formatTimestamp(election.end_time) : election.status === 'OPEN' ? 'In Progress' : 'Not recorded'}</dd></div>
+          <div><dt>Election Timer</dt><dd aria-live="polite">{electionTimer(election, clockNow)}</dd></div>
+          <div><dt>Current Status</dt><dd><span className={`election-status-pill ${election.status === 'OPEN' ? 'is-open' : ''}`}>{election.status === 'OPEN' ? <img src={openStatusDot} alt="" /> : <i />}{election.status}</span></dd></div>
         </dl>
       ) : isCreating ? null : (
         <p className="election-empty-note">Create an election to configure its schedule.</p>
@@ -245,11 +258,11 @@ export default function ElectionSetup() {
       {isCreating || isEditing ? (
         <form className="election-setup-form" id="election-setup-form" onSubmit={handleSubmit}>
           <label className="form-field" htmlFor="election-name">
-            <span>Election name</span>
+            <span>Election Name *</span>
             <input autoComplete="off" id="election-name" maxLength={200} onChange={(event) => setName(event.target.value)} placeholder="Enter the election name" required value={name} />
           </label>
           <label className="form-field" htmlFor="election-date">
-            <span>Election date</span>
+            <span>Election Date *</span>
             <input id="election-date" onChange={(event) => setElectionDate(event.target.value)} required type="date" value={electionDate} />
           </label>
           {saveMutation.isError ? <p className="form-error" role="alert">{saveMutation.error.message}</p> : null}

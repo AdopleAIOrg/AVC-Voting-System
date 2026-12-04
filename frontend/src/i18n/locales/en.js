@@ -1,6 +1,7 @@
 export default {
   appName: 'AVC Election',
   appDescriptor: 'Election operations workspace',
+  electionSetupDescription: 'Configure and manage election details.',
   language: 'Language',
   english: 'English',
   tamil: 'தமிழ்',

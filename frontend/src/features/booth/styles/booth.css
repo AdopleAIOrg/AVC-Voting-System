@@ -705,6 +705,202 @@
   font-size: 21px;
 }
 
+/* Keep the production ballot visually aligned with the standalone demo. */
+.booth-voting-screen {
+  background: #fff;
+}
+
+.booth-position-content {
+  background: #fff;
+}
+
+.booth-position-title-line {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  margin: 0 auto 10px;
+  overflow-x: auto;
+  color: #203c57;
+  font-size: clamp(10px, 1vw, 15px);
+  font-weight: 750;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.booth-position-title-line::-webkit-scrollbar {
+  display: none;
+}
+
+.booth-position-heading {
+  flex: 0 0 auto;
+  color: #1f527e;
+}
+
+.booth-position-heading strong,
+.booth-position-title-line .booth-position-instruction strong {
+  padding-inline: 0.16em;
+  border-radius: 4px;
+  background: #fce7f3;
+  color: #d63384;
+  font-size: 1.3em;
+  text-shadow: 1px 1px 0 #f2d45e;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.booth-position-title-line .booth-position-instruction {
+  flex: 0 0 auto;
+  margin: 0;
+  color: #536b80;
+  font-size: inherit;
+  text-align: inherit;
+}
+
+.booth-assigned-voter-details {
+  display: grid;
+  gap: 4px;
+}
+
+.booth-assigned-voter-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 7px;
+}
+
+.booth-assigned-voter-details .booth-voter-serial {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #102c52;
+  color: #fff;
+  font-size: inherit;
+  letter-spacing: 0;
+}
+
+.booth-candidate-table {
+  margin-inline: 2px;
+  background: #fff;
+}
+
+.booth-candidate-table > [role='rowgroup'] {
+  grid-template-rows: repeat(var(--candidate-count), minmax(72px, min(100px, calc(100% / var(--candidate-count)))));
+  overflow-y: auto;
+}
+
+.booth-candidate-table-header,
+.booth-candidate-table-row {
+  grid-template-columns: 64px minmax(0, 1fr) 88px 190px;
+}
+
+.booth-candidate-table-header {
+  background: #f5f8fa;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.booth-candidate-table-row {
+  border-bottom-width: 1px;
+  border-bottom-color: #dce5ed;
+  background: #fff;
+}
+
+.booth-candidate-table-row:hover {
+  background: #f6faf7;
+}
+
+.booth-candidate-row-photo {
+  width: min(100%, 80px);
+  margin-block: 0.5px;
+}
+
+.booth-candidate-vote-cell {
+  justify-content: center;
+}
+
+.booth-candidate-vote-button {
+  max-width: 200px;
+  min-height: min(48px, calc(75vh / var(--candidate-count) - 4px));
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.booth-ballot-footer {
+  border-top-color: #102c52;
+  background: #102c52;
+  color: #fff;
+}
+
+.booth-ballot-count strong,
+.booth-ballot-count span {
+  color: #fff;
+}
+
+.booth-confirmation-dialog {
+  width: min(95vw, 680px, 90vh);
+  cursor: pointer;
+}
+
+.booth-confirmation-dialog p {
+  margin-top: 0;
+}
+
+.booth-confirmation-actions .button {
+  display: inline-flex;
+  min-height: 96px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 22px;
+  padding: 15px 36px;
+  font-size: 21px;
+}
+
+.booth-confirm-hand-symbol {
+  display: block;
+  width: 128px;
+  height: 128px;
+  object-fit: contain;
+}
+
+.booth-voting-screen.rotation-90 .booth-position-title-line,
+.booth-voting-screen.rotation-270 .booth-position-title-line {
+  justify-content: flex-start;
+  margin-left: 0;
+  margin-right: 0;
+  gap: 8px;
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .booth-position-title-line {
+    justify-content: flex-start;
+    gap: 8px;
+    font-size: clamp(10px, 2.8vw, 14px);
+    text-align: left;
+  }
+
+  .booth-candidate-table-header,
+  .booth-candidate-table-row {
+    grid-template-columns: 48px minmax(0, 1fr) 58px 120px;
+    column-gap: 4px;
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+
+  .booth-candidate-vote-button {
+    max-width: 130px;
+  }
+}
+
 .booth-voting-screen.rotation-90,
 .booth-voting-screen.rotation-270 {
   position: fixed;

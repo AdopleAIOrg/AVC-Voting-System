@@ -163,6 +163,7 @@ async def get_terminal_session(
             "id": voter.id,
             "serial_no": voter.serial_no,
             "name": voter.name,
+            "gender": voter.gender,
             "photo": voter.photo,
         },
         "position_count": len(positions),
