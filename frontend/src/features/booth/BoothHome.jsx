@@ -4,6 +4,7 @@ import { boothApi } from '../../api/boothApi.js'
 import thankYouImage from '../../assets/images/thankyou.avif'
 import thankYouVoice from '../../assets/audio/thankyou_voice.ogg'
 import voteSymbolImage from '../../assets/images/vote_symbol.png'
+import confirmHandImage from './assets/hand.webp'
 import BallotHeader from '../../components/ui/BallotHeader.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
 
@@ -89,7 +90,7 @@ function BallotCornerControls({
   )
 }
 
-function ConfirmationDialog({ title, message, confirmLabel, onConfirm, onDismiss }) {
+function ConfirmationDialog({ title, message, confirmLabel, onConfirm, onDismiss, showHand = false }) {
   return (
     <div
       className="booth-confirmation-backdrop"
@@ -101,13 +102,20 @@ function ConfirmationDialog({ title, message, confirmLabel, onConfirm, onDismiss
         className="booth-confirmation-dialog"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="booth-confirmation-title"
-        onClick={(event) => event.stopPropagation()}
+        aria-labelledby={title ? 'booth-confirmation-title' : undefined}
+        aria-label={!title ? message : undefined}
+        onClick={(event) => {
+          event.stopPropagation()
+          if (!event.target.closest('.booth-confirmation-actions')) onConfirm?.()
+        }}
       >
-        <h2 id="booth-confirmation-title">{title}</h2>
+        {title ? <h2 id="booth-confirmation-title">{title}</h2> : null}
         <p>{message}</p>
         <div className="booth-confirmation-actions">
-          <button className="button button-primary" type="button" onClick={onConfirm}>{confirmLabel}</button>
+          <button className="button button-primary" type="button" onClick={onConfirm}>
+            <span>{confirmLabel}</span>
+            {showHand ? <img className="booth-confirm-hand-symbol" src={confirmHandImage} alt="" /> : null}
+          </button>
         </div>
       </section>
     </div>
@@ -143,9 +151,11 @@ export default function BoothHome() {
   const committeeHeadingName = currentPositionName.endsWith('தொகுதி')
     ? currentPositionName
     : `${currentPositionName} தொகுதி`
-  const positionHeading = currentPosition
-    ? `${currentYear}-${currentYear + 3} ${isCommitteePosition ? committeeHeadingName : `${currentPositionName} பதவிக்கு`}`
-    : ''
+  const currentCandidates = useMemo(
+    () => [...(currentPosition?.candidates || [])].sort((a, b) =>
+      a.name_ta.localeCompare(b.name_ta, 'ta', { sensitivity: 'base' })),
+    [currentPosition],
+  )
   const currentSelection = currentPosition ? (selections[currentPosition.id] || []) : []
   const selectedCount = useMemo(
     () => Object.values(selections).reduce((total, ids) => total + ids.length, 0),
@@ -430,8 +440,8 @@ export default function BoothHome() {
       />
       <div className="booth-assigned-voter" aria-label="வாக்காளர் விவரங்கள்">
         <div className="booth-assigned-voter-details">
-          <span>வாக்காளர் பெயர் / எண் :</span>
-          <strong>{terminal.voter.name} - {terminal.voter.serial_no}</strong>
+          <div><span>வாக்காளர் பெயர் :</span><strong>{terminal.voter.gender?.toUpperCase().startsWith('F') ? 'திருமதி. ' : terminal.voter.gender?.toUpperCase().startsWith('M') ? 'திரு. ' : ''}{terminal.voter.name}</strong></div>
+          <div><span>வாக்காளர் எண் :</span><strong className="booth-voter-serial">{terminal.voter.serial_no}</strong></div>
         </div>
         <VoterPhoto
           className="booth-assigned-voter-photo"
@@ -441,28 +451,23 @@ export default function BoothHome() {
       </div>
 
       <section className="booth-position-content" aria-labelledby="booth-position-title">
-        <p
-          className="booth-position-title--term"
-          id="booth-position-title"
-        >
-        {positionHeading}
-          {isCommitteePosition ? <span className="booth-position-category">நிர்வாக குழு உறுப்பினர்கள்</span> : null}
-        </p>
-        <p className="booth-position-instruction">
-          {currentPosition.max_choices === 5 ? (
-            <>யவரேனும் <strong className="booth-instruction-emphasis">ஐவருக்கு</strong> வாக்களிக்கவும்.</>
-          ) : (
-            <>யவரேனும் <strong className="booth-instruction-emphasis">{tamilChoiceWord(currentPosition.max_choices)}</strong>{' '}
-              {currentPosition.max_choices === 1 ? 'நபருக்கு' : 'நபர்களுக்கு'} வாக்களிக்கவும்.</>
-          )}
-        </p>
+        <h2 className="booth-position-title-line" id="booth-position-title">
+          <span className="booth-position-heading">
+            {currentYear}-{currentYear + 3}{' '}
+            <strong>{isCommitteePosition ? committeeHeadingName : currentPositionName}</strong>
+            {!isCommitteePosition ? ' பதவிக்கு' : ''}
+          </span>
+          <span className="booth-position-instruction">
+            எவரேனும் <strong>{currentPosition.max_choices === 1 ? 'ஒருவருக்கு' : currentPosition.max_choices === 5 ? 'ஐவருக்கு' : `${tamilChoiceWord(currentPosition.max_choices)} நபர்களுக்கு`}</strong> வாக்களிக்கவும்.
+          </span>
+        </h2>
         <div
           className="booth-candidate-table"
           role="table"
           aria-label={currentPosition.name_ta}
           style={{
             '--candidate-count': currentPosition.candidates.length,
-            '--position-background': getPositionBackgroundColor(currentPosition.name_ta),
+            '--position-background': '#fff',
           }}
         >
           <div className="booth-candidate-table-header" role="row">
@@ -472,7 +477,7 @@ export default function BoothHome() {
             <span role="columnheader">தேர்ந்தெடுக்க</span>
           </div>
           <div role="rowgroup">
-          {currentPosition.candidates.map((candidate, index) => {
+          {currentCandidates.map((candidate, index) => {
             const isSelected = currentSelection.includes(candidate.id)
             const isAtLimit = currentSelection.length >= currentPosition.max_choices
             return (
@@ -538,6 +543,7 @@ export default function BoothHome() {
         <ConfirmationDialog
           message="இந்தப் பதவிக்கான தேவையான வாக்குகள் தேர்ந்தெடுக்கப்பட்டன."
           confirmLabel="தேர்ந்தெடுக்கப்பட்டது"
+          showHand
           onDismiss={() => setConfirmingPositionComplete(false)}
           onConfirm={confirmPositionComplete}
         />

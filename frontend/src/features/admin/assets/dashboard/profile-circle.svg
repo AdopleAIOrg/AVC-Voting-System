@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="36.3763" height="36.3763" viewBox="0 0 36.3763 36.3763" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Avatar circle">
+<circle cx="18.1882" cy="18.1882" r="18.1882" fill="url(#paint0_linear_0_746)"/>
+<circle cx="18.1882" cy="18.1882" r="17.561" stroke-width="1.25436" stroke="white" stroke-opacity="0.376471"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_746" x1="18.1882" y1="0" x2="18.1882" y2="36.3763" gradientUnits="userSpaceOnUse">
+<stop stop-color="#8BAFFF"/>
+<stop offset="1" stop-color="#587DF6"/>
+</linearGradient>
+</defs>
+</svg>

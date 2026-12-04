@@ -12,6 +12,24 @@ import { useAuthStore } from '../stores/authStore.js'
 import { useUiStore } from '../stores/uiStore.js'
 import { useElectionSelectionStore } from '../stores/electionSelectionStore.js'
 import { useAdminElectionSelection } from '../features/admin/useAdminElectionSelection.js'
+import dashboardLogo from '../features/admin/assets/dashboard/logo.svg'
+import dashboardNavIcon from '../features/admin/assets/dashboard/nav-dashboard.svg'
+import electionNavIcon from '../features/admin/assets/dashboard/nav-election.svg'
+import positionsNavIcon from '../features/admin/assets/dashboard/nav-positions.svg'
+import candidatesNavIcon from '../features/admin/assets/dashboard/nav-candidates.svg'
+import systemsNavIcon from '../features/admin/assets/dashboard/nav-systems.svg'
+import exceptionsNavIcon from '../features/admin/assets/dashboard/nav-exceptions.svg'
+import reportsNavIcon from '../features/admin/assets/dashboard/nav-reports.svg'
+import auditNavIcon from '../features/admin/assets/dashboard/nav-audit.svg'
+import searchIcon from '../features/admin/assets/dashboard/search.svg'
+import bellIcon from '../features/admin/assets/dashboard/bell.svg'
+import menuIcon from '../features/admin/assets/dashboard/menu.svg'
+import workspaceChevron from '../features/admin/assets/dashboard/workspace-chevron.svg'
+import profileCircle from '../features/admin/assets/dashboard/profile-circle.svg'
+import profileChevron from '../features/admin/assets/dashboard/profile-chevron.svg'
+import notificationIndicator from '../features/admin/assets/dashboard/notification-indicator.svg'
+import topbarAvatarCircle from '../features/admin/assets/dashboard/topbar-avatar-circle.svg'
+import electionMenuIcon from '../features/admin/assets/election/menu.svg'
 
 const adminNavigation = [
   { key: 'dashboard', path: '/admin', end: true, icon: '◫' },
@@ -36,6 +54,19 @@ const navigationByRole = {
     { key: 'reports', path: '/auditor', end: true, icon: '▥' },
     { key: 'lookups', path: '/auditor/lookups', icon: '⌕' },
   ],
+}
+
+const dashboardNavigationIcons = {
+  dashboard: dashboardNavIcon,
+  election: electionNavIcon,
+  positions: positionsNavIcon,
+  candidates: candidatesNavIcon,
+  voters: candidatesNavIcon,
+  staff: candidatesNavIcon,
+  systems: systemsNavIcon,
+  exceptions: exceptionsNavIcon,
+  reports: reportsNavIcon,
+  audit: auditNavIcon,
 }
 
 function initials(user) {
@@ -71,6 +102,10 @@ export default function PanelLayout() {
     [location.pathname, navigation],
   )
   const displayName = user?.display_name ?? user?.name ?? user?.username ?? 'Staff'
+  const isAdminDashboard = user?.role === 'ADMIN' && location.pathname === '/admin'
+  const isAdminElection = user?.role === 'ADMIN' && location.pathname === '/admin/election'
+  const isAdminTheme = user?.role === 'ADMIN'
+  const isAdminDesignedPage = isAdminDashboard || isAdminElection
   const isBoothStaff = user?.role === 'MONITOR_OFFICER' || user?.role === 'MONITOR_SUPERVISOR'
   const boardQuery = useQuery({
     queryKey: ['monitor', 'board'],
@@ -104,7 +139,7 @@ export default function PanelLayout() {
   }
 
   return (
-    <div className={`staff-app-shell ${isSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
+    <div className={`staff-app-shell ${isSidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${isAdminDesignedPage ? 'is-admin-dashboard' : ''} ${isAdminTheme ? 'is-admin-theme' : ''} ${isAdminElection ? 'is-admin-election' : ''}`}>
       {isNavigationOpen ? (
         <button
           className="mobile-nav-backdrop"
@@ -124,11 +159,11 @@ export default function PanelLayout() {
             to={navigation[0]?.path ?? '/'}
           >
             <span className="brand-mark" aria-hidden="true">
-              <span />
+              {isAdminTheme ? <img src={dashboardLogo} alt="" /> : <span />}
             </span>
             <span className="brand-copy">
-              <strong>{t('appName')}</strong>
-              <small>{t('appDescriptor')}</small>
+              <strong>{isAdminTheme ? 'AVC Election Platform' : t('appName')}</strong>
+              <small>{isAdminTheme ? 'Enterprise Edition' : t('appDescriptor')}</small>
             </span>
           </Link>
           <button
@@ -145,10 +180,11 @@ export default function PanelLayout() {
         </div>
 
         <div className="sidebar-context">
-          <span className="sidebar-context-label">{t('roleWorkspace', { role: getRoleLabel(user?.role) })}</span>
+          <span className="sidebar-context-label">{isAdminTheme ? 'Workspace' : t('roleWorkspace', { role: getRoleLabel(user?.role) })}</span>
           {user?.role === 'ADMIN'
             ? <strong title={selectedElection?.name}>{selectedElection?.name ?? 'No election selected'}</strong>
             : boothLabel || user?.desk_name ? <strong>{boothLabel || user.desk_name}</strong> : null}
+          {isAdminTheme ? <img className="dashboard-workspace-chevron" src={workspaceChevron} alt="" /> : null}
         </div>
 
         <nav className="sidebar-navigation" aria-label="Main navigation">
@@ -166,7 +202,7 @@ export default function PanelLayout() {
               to={item.path}
             >
               <span className="nav-icon" aria-hidden="true">
-                {item.icon}
+                {isAdminTheme ? <img src={dashboardNavigationIcons[item.key]} alt="" /> : item.icon}
               </span>
               <span>{t(`navigation.${item.key}`)}</span>
             </NavLink>
@@ -175,7 +211,7 @@ export default function PanelLayout() {
 
         <div className="sidebar-bottom">
           <div className="sidebar-profile">
-            <span className="profile-avatar">{initials(user)}</span>
+            <span className="profile-avatar">{isAdminTheme ? <img src={profileCircle} alt="" /> : null}<b>{initials(user)}</b></span>
             <span className="profile-copy">
               <strong>{displayName}</strong>
               <small>{getRoleLabel(user?.role)}</small>
@@ -187,7 +223,7 @@ export default function PanelLayout() {
               title={t('signOut')}
               type="button"
             >
-              <span aria-hidden="true">↗</span>
+              <span aria-hidden="true">{isAdminTheme ? <img src={profileChevron} alt="" /> : '↗'}</span>
             </button>
           </div>
         </div>
@@ -195,6 +231,11 @@ export default function PanelLayout() {
 
       <div className="staff-main-column">
         <header className="staff-topbar">
+          {isAdminTheme ? (
+            <button className="dashboard-topbar-menu" aria-label={t(isSidebarCollapsed ? 'actions.expandNavigation' : 'actions.collapseNavigation')} onClick={toggleSidebarCollapsed} type="button">
+              <img src={isAdminElection ? electionMenuIcon : menuIcon} alt="" />
+            </button>
+          ) : null}
           <button
             className="icon-button mobile-menu-button"
             aria-label={t('actions.openNavigation')}
@@ -209,7 +250,19 @@ export default function PanelLayout() {
             <strong>{activeItem ? t(`navigation.${activeItem.key}`) : getRoleLabel(user?.role)}</strong>
           </div>
           <div className="topbar-actions">
-            {user?.role === 'ADMIN' && selectedElection ? (
+            {isAdminDashboard ? (
+              <>
+                <label className="dashboard-global-search">
+                  <img src={searchIcon} alt="" />
+                  <input aria-label="Search dashboard" placeholder="Search voters, candidates, booths..." type="search" />
+                </label>
+                <span className="dashboard-notification" aria-label="Notifications">
+                  <img src={bellIcon} alt="" />
+                  <img className="dashboard-notification-indicator" src={notificationIndicator} alt="" />
+                </span>
+              </>
+            ) : null}
+            {user?.role === 'ADMIN' && selectedElection && !isAdminDesignedPage ? (
               <Link className="topbar-current-election" title="Change election in Election setup" to="/admin/election">
                 <span>Election</span>
                 <strong>{selectedElection.name}</strong>
@@ -217,6 +270,7 @@ export default function PanelLayout() {
               </Link>
             ) : null}
             <LanguageToggle className="topbar-language" />
+            {isAdminDashboard ? <span className="dashboard-topbar-avatar" aria-label={displayName}><img src={topbarAvatarCircle} alt="" /><b>{initials(user)}</b></span> : null}
           </div>
         </header>
         <main className="staff-page-content">
