@@ -80,14 +80,14 @@ export default function ElectionSetup() {
     mutationFn: ({ electionId, payload }) => electionId == null
       ? adminApi.createElection(payload)
       : adminApi.updateElection(electionId, payload),
-    onSuccess: (savedElection) => {
+    onSuccess: (savedElection, variables) => {
       queryClient.setQueryData(['admin', 'elections'], (current = []) => [
         savedElection,
         ...current.filter((item) => item.id !== savedElection.id),
       ])
       queryClient.setQueryData(['admin', 'election', String(savedElection.id)], savedElection)
       setSelectedElectionId(String(savedElection.id))
-      setIsCreating(false)
+      if (variables.electionId != null) setIsCreating(false)
       setIsEditing(false)
       queryClient.invalidateQueries({ queryKey: ['admin', 'election', 'readiness'] })
     },
@@ -144,6 +144,7 @@ export default function ElectionSetup() {
 
   function handleSubmit(event) {
     event.preventDefault()
+    if (saveMutation.isPending) return
     saveMutation.mutate({
       electionId: isCreating ? null : election.id,
       payload: {
@@ -192,7 +193,7 @@ export default function ElectionSetup() {
   }
 
   return (
-    <section className="election-setup-card" aria-labelledby="election-details-title">
+    <section className={`election-setup-card${isCreating ? ' is-creating' : ''}`} aria-labelledby="election-details-title">
       <div className="election-setup-heading">
         <div>
           <h2 id="election-details-title">Election Details</h2>
@@ -212,26 +213,28 @@ export default function ElectionSetup() {
         )}
       </div>
 
-      <div className="election-picker-row">
-        <label className="form-field" htmlFor="election-picker">
-          <span>Choose Election *</span>
-          <select
-            className="election-picker-select"
-            disabled={isCreating || isEditing || elections.length === 0}
-            id="election-picker"
-            onChange={(event) => setSelectedElectionId(event.target.value)}
-            value={selectedElectionId}
-          >
-            {elections.length === 0 ? <option value="">No elections created</option> : null}
-            {elections.map((item) => (
-              <option key={item.id} value={String(item.id)}>
-                {item.name} · {item.status}
-              </option>
-            ))}
-          </select>
-          <img className="election-picker-chevron" src={electionChevron} alt="" />
-        </label>
-      </div>
+      {!isCreating ? (
+        <div className="election-picker-row">
+          <label className="form-field" htmlFor="election-picker">
+            <span>Choose Election *</span>
+            <select
+              className="election-picker-select"
+              disabled={isEditing || elections.length === 0}
+              id="election-picker"
+              onChange={(event) => setSelectedElectionId(event.target.value)}
+              value={selectedElectionId}
+            >
+              {elections.length === 0 ? <option value="">No elections created</option> : null}
+              {elections.map((item) => (
+                <option key={item.id} value={String(item.id)}>
+                  {item.name} · {item.status}
+                </option>
+              ))}
+            </select>
+            <img className="election-picker-chevron" src={electionChevron} alt="" />
+          </label>
+        </div>
+      ) : null}
 
       {electionDetailsQuery.isError ? (
         <p className="form-error" role="alert">{electionDetailsQuery.error.message}</p>

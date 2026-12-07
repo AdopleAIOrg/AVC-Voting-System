@@ -6,17 +6,37 @@ import { adminApi } from '../../api/adminApi.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
+import chevronIcon from './assets/positions/chevron.svg'
+import plusIcon from './assets/positions/plus.svg'
+import uploadIcon from './assets/voters/upload.svg'
 
 const PAGE_SIZE = 50
 const MAX_CSV_BYTES = 10 * 1024 * 1024
 const FILE_PREVIEW_ROW_LIMIT = 5
 const FILE_PREVIEW_COLUMN_LIMIT = 8
+const SAMPLE_VOTER_CSV = [
+  'serial_no,name,father_husband_name,photo,thokuthi,age,gender,address',
+  '1,மாதிரி வாக்காளர்,ராமசாமி,,தொகுதி 1,30,ஆண்,12 Main Street',
+  '2,மாதிரி வாக்காளர் 2,மீனாட்சி,,தொகுதி 1,28,பெண்,24 Temple Road',
+].join('\r\n')
 
 function makeImportForm(electionId, file) {
   const formData = new FormData()
   formData.append('election_id', electionId)
   formData.append('file', file)
   return formData
+}
+
+function downloadSampleCsv() {
+  const blob = new Blob([`\uFEFF${SAMPLE_VOTER_CSV}\r\n`], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'voter-import-sample.csv'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }
 
 function parseCsvSample(text) {
@@ -71,6 +91,12 @@ function statusTone(status) {
   if (status === 'ELIGIBLE') return 'success'
   if (status === 'VOTED') return 'neutral'
   return 'warning'
+}
+
+function genderLabel(gender) {
+  if (gender === 'M') return 'ஆண்'
+  if (gender === 'F') return 'பெண்'
+  return gender
 }
 
 export default function VotersSetup() {
@@ -147,6 +173,13 @@ export default function VotersSetup() {
     importMutation.mutate(makeImportForm(selectedElectionId, csvFile))
   }
 
+  function handleImportClick(event) {
+    if (!csvFile) {
+      event.preventDefault()
+      fileInputRef.current?.click()
+    }
+  }
+
   if (electionsQuery.isPending) {
     return <section className="voter-import-card" role="status">Loading elections…</section>
   }
@@ -175,9 +208,47 @@ export default function VotersSetup() {
 
   return (
     <div className="voters-layout">
-      <section className="voter-import-card voter-import-card--compact voter-workspace-card" aria-label="Voter import and records">
-        <form className="voter-import-row" onSubmit={handleSubmit}>
-          <label className="form-field voter-election-field" htmlFor="voter-election">
+      <section className="voter-import-card voter-import-card--compact voter-workspace-card figma-voters-card" aria-label="Voter import and records">
+        <form className="voter-import-form" onSubmit={handleSubmit}>
+          <div className="figma-voters-heading">
+            <div>
+              <h2 id="voters-list-title">Voters</h2>
+              <p>Manage voter registration and status.</p>
+            </div>
+            <div className="figma-voters-toolbar">
+              <label className="positions-election-picker figma-election-picker" htmlFor="voter-election-picker">
+                <span className="visually-hidden">Election</span>
+                <select
+                  aria-label="Election"
+                  disabled={importMutation.isPending}
+                  id="voter-election-picker"
+                  onChange={(event) => {
+                    setSelectedElectionId(event.target.value)
+                    setPage(1)
+                    resetFileState()
+                  }}
+                  value={selectedElectionId}
+                >
+                  {elections.map((election) => (
+                    <option key={election.id} value={election.id}>{election.name}</option>
+                  ))}
+                </select>
+                <img alt="" aria-hidden="true" className="figma-election-chevron" src={chevronIcon} />
+              </label>
+              <button className="button button-secondary voter-upload-button" disabled={isLocked || importMutation.isPending} onClick={handleImportClick} title={isLocked ? 'Voters can only be imported while the election is a draft.' : !csvFile ? 'Choose a CSV file to import.' : 'Import the selected CSV file.'} type="submit">
+                <img alt="" aria-hidden="true" src={uploadIcon} />
+                {importMutation.isPending ? 'Importing...' : 'Import CSV'}
+              </button>
+              <button className="button button-secondary voter-sample-button" onClick={downloadSampleCsv} type="button">
+                Download sample CSV
+              </button>
+              <button className="button button-primary voter-add-button" disabled title="Manual voter creation is not available yet. Import voters using CSV." type="button">
+                <img alt="" aria-hidden="true" src={plusIcon} />
+                Add Voter
+              </button>
+            </div>
+          </div>
+          <label className="form-field voter-election-field voter-legacy-field" htmlFor="voter-election">
             <span>Election name</span>
             <select
               disabled={importMutation.isPending}
@@ -195,7 +266,7 @@ export default function VotersSetup() {
             </select>
           </label>
 
-          <label className="form-field voter-file-field" htmlFor="voter-csv-file">
+          <label className="form-field voter-file-field voter-legacy-field" htmlFor="voter-csv-file">
             <span>Voter CSV file</span>
             <input
               accept=".csv,text/csv"
@@ -211,9 +282,12 @@ export default function VotersSetup() {
               required
               type="file"
             />
+            <small className="voter-file-hint">
+              Required columns: serial_no, name, father_husband_name, thokuthi, address. Optional: photo, age, gender (ஆண் or பெண்).
+            </small>
           </label>
 
-          <button className="button button-primary voter-import-button" disabled={isLocked || !csvFile || csvFile.size > MAX_CSV_BYTES || importMutation.isPending} title={isLocked ? 'Voters can only be imported while the election is a draft.' : !csvFile ? 'Choose a CSV file to import.' : undefined} type="submit">
+          <button className="button button-primary voter-import-button voter-legacy-import-button" disabled={isLocked || !csvFile || csvFile.size > MAX_CSV_BYTES || importMutation.isPending} title={isLocked ? 'Voters can only be imported while the election is a draft.' : !csvFile ? 'Choose a CSV file to import.' : undefined} type="submit">
             {importMutation.isPending ? 'Importing…' : 'Import voters'}
           </button>
         </form>
@@ -281,9 +355,9 @@ export default function VotersSetup() {
               <div className="voter-record-list" role="table" aria-label="Voter records">
                 <div className="voter-record-header" role="rowgroup">
                   <div className="voter-record-row admin-list-header" role="row">
-                    <span role="columnheader">Serial</span>
+                    <span role="columnheader">S.No.</span>
                     <span role="columnheader">Photo</span>
-                    <span role="columnheader">Name</span>
+                    <span role="columnheader">Name (தமிழ்)</span>
                     <span role="columnheader">Father / husband</span>
                     <span role="columnheader">Age</span>
                     <span role="columnheader">Gender</span>
@@ -302,7 +376,7 @@ export default function VotersSetup() {
                       <strong data-label="Name" role="cell">{voter.name}</strong>
                       <span data-label="Father / husband" role="cell">{voter.father_husband_name || '—'}</span>
                       <span data-label="Age" role="cell">{voter.age ?? '—'}</span>
-                      <span data-label="Gender" role="cell">{voter.gender || '—'}</span>
+                      <span data-label="Gender" role="cell">{genderLabel(voter.gender) || '—'}</span>
                       <span data-label="Thokuthi" role="cell">{voter.thokuthi || '—'}</span>
                       <span className="voter-record-address" data-label="Address" role="cell" title={voter.address || ''}>{voter.address || '—'}</span>
                       <span data-label="Status" role="cell"><StatusBadge tone={statusTone(voter.status)}>{voter.status}</StatusBadge></span>

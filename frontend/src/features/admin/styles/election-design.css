@@ -479,6 +479,18 @@
   .is-admin-election .election-setup-card {
     grid-template-rows: 62px 100px 162px auto auto;
   }
+
+  .is-admin-election .election-setup-card.is-creating {
+    grid-template-rows: 62px auto auto;
+  }
+
+  .is-admin-election .election-setup-card.is-creating .election-setup-form {
+    grid-row: 2;
+  }
+
+  .is-admin-election .election-setup-card.is-creating .election-status-actions {
+    grid-row: 3;
+  }
 }
 
 @media (width <= 560px) {

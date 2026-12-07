@@ -271,3 +271,205 @@
   min-height: 62px;
   border-bottom: 1px solid #e8edf2 !important;
 }
+
+/* Compact Figma staff screen */
+.figma-staff-card {
+  gap: 18px;
+  padding: clamp(20px, 3vw, 30px);
+  border-color: #d9e4f5;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff 0%, #f4f8ff 100%);
+  box-shadow: 0 1px 3px rgb(49 94 166 / 7%);
+}
+
+.figma-staff-heading {
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.figma-staff-heading h2 {
+  margin: 0 0 3px;
+  color: #071847;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.figma-staff-heading p {
+  margin: 0;
+  color: #405679;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.figma-staff-toolbar {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.figma-staff-count {
+  display: none;
+}
+
+.figma-staff-add-button {
+  display: inline-flex;
+  min-width: 112px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid #8ab4fa;
+  background: linear-gradient(180deg, #0865f6, #0045ce);
+  box-shadow: 0 5px 12px rgb(31 78 121 / 16%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.figma-staff-add-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #176ff5, #003db9);
+  box-shadow: 0 8px 18px rgb(31 78 121 / 21%);
+  transform: translateY(-1px);
+}
+
+.figma-staff-add-button img {
+  width: 14px;
+  height: 14px;
+}
+
+.figma-staff-table {
+  overflow: hidden;
+  border: 1px solid #d9e4f5;
+  border-radius: 8px;
+}
+
+.figma-staff-table .staff-register-header,
+.figma-staff-table .positions-list.staff-register-list > .staff-register-row {
+  grid-template-columns: 42px minmax(180px, 1.4fr) minmax(140px, 1.2fr) minmax(120px, 0.9fr) minmax(100px, 0.8fr) minmax(110px, 0.75fr);
+  gap: 12px;
+}
+
+.figma-staff-table .staff-register-header {
+  min-height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid #d9e4f5;
+  background: #edf4fc;
+  color: #071847;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.figma-staff-table .staff-register-header > span:first-child {
+  text-align: left;
+}
+
+.figma-staff-table .staff-register-header > span:last-child {
+  text-align: left;
+}
+
+.figma-staff-table .positions-list.staff-register-list {
+  border-top: 0;
+}
+
+.figma-staff-table .positions-list.staff-register-list > .staff-register-row {
+  min-height: 48px;
+  padding: 0 12px;
+  border-bottom: 1px solid #d9e4f5 !important;
+}
+
+.figma-staff-table .positions-list.staff-register-list > .staff-register-row:last-child {
+  border-bottom: 0 !important;
+}
+
+.figma-staff-table .positions-list.staff-register-list > .staff-register-row:nth-child(odd) {
+  background: #fff;
+}
+
+.figma-staff-table .positions-list.staff-register-list > .staff-register-row:nth-child(even) {
+  background: #f9fcff;
+}
+
+.figma-staff-table .staff-register-row:hover {
+  background: #f0f6ff !important;
+}
+
+.figma-staff-table .position-order,
+.figma-staff-table .staff-register-name strong,
+.figma-staff-table .staff-register-username {
+  color: #071847;
+  font-size: 12px;
+}
+
+.figma-staff-table .staff-register-name strong {
+  font-weight: 700;
+}
+
+.figma-staff-table .staff-register-username {
+  font-weight: 400;
+}
+
+.figma-staff-table .staff-register-role,
+.figma-staff-table .staff-register-state {
+  min-height: 22px;
+  justify-self: start;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.figma-staff-table .staff-register-actions {
+  justify-self: start;
+}
+
+.figma-staff-table .staff-status-button {
+  min-height: 30px;
+  padding: 0 9px;
+  border-color: #d9e4f5;
+  border-radius: 7px;
+  color: #315b7e;
+  font-size: 10px;
+}
+
+@media (width <= 900px) {
+
+  .figma-staff-heading {
+    flex-direction: column;
+  }
+
+  .figma-staff-toolbar {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (width <= 650px) {
+
+  .figma-staff-table .staff-register-header {
+    display: none;
+  }
+
+  .figma-staff-table .positions-list.staff-register-list > .staff-register-row {
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 9px;
+    min-height: 74px;
+    padding: 12px 10px;
+  }
+
+  .figma-staff-table .staff-register-role {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .figma-staff-table .staff-register-state {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .figma-staff-table .staff-register-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+}

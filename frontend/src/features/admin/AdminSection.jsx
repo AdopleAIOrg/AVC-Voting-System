@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 
 import EmptyState from '../../components/ui/EmptyState.jsx'
-import PageHeader from '../../components/ui/PageHeader.jsx'
 import ElectionSetup from './ElectionSetup.jsx'
 import PositionsSetup from './PositionsSetup.jsx'
 import CandidatesSetup from './CandidatesSetup.jsx'
@@ -41,10 +40,6 @@ export default function AdminSection() {
 
   return (
     <>
-      <PageHeader
-        title={title}
-        description={section === 'election' ? t('electionSetupDescription') : config.description}
-      />
       {section === 'election' ? (
         <ElectionSetup />
       ) : section === 'positions' ? (

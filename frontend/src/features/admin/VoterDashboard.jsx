@@ -26,8 +26,8 @@ const summaryCards = [
 ]
 
 function genderLabel(gender) {
-  if (gender === 'M') return 'Male'
-  if (gender === 'F') return 'Female'
+  if (gender === 'M') return 'ஆண்'
+  if (gender === 'F') return 'பெண்'
   return gender
 }
 

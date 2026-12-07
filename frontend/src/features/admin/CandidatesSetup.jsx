@@ -5,6 +5,10 @@ import { Link } from 'react-router'
 import { adminApi } from '../../api/adminApi.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
+import chevronIcon from './assets/positions/chevron.svg'
+import editIcon from './assets/positions/edit.svg'
+import plusIcon from './assets/positions/plus.svg'
+import trashIcon from './assets/positions/trash.svg'
 
 export default function CandidatesSetup() {
   const queryClient = useQueryClient()
@@ -43,7 +47,6 @@ export default function CandidatesSetup() {
     enabled: Boolean(selectedElectionId),
   })
   const positions = positionsQuery.data?.positions ?? []
-  const selectedPosition = positions.find((position) => String(position.id) === selectedPositionId)
 
   useEffect(() => {
     if (!positions.some((position) => String(position.id) === selectedPositionId)) {
@@ -91,6 +94,19 @@ export default function CandidatesSetup() {
     enabled: Boolean(selectedPositionId),
   })
   const candidates = candidatesQuery.data ?? []
+  const displayCandidates = useMemo(
+    () => candidates
+      .slice()
+      .sort((left, right) => {
+        const nameOrder = (left.name_ta || '').localeCompare(
+          right.name_ta || '',
+          'ta',
+          { sensitivity: 'base' },
+        )
+        return nameOrder || left.id - right.id
+      }),
+    [candidates],
+  )
 
   const addMutation = useMutation({
     mutationFn: adminApi.addCandidate,
@@ -226,15 +242,17 @@ export default function CandidatesSetup() {
 
   return (
     <div className="candidates-layout">
-      <section className="positions-list-card" aria-label="Candidate register">
-        <div className="positions-list-heading candidate-register-heading">
+      <section className="positions-list-card figma-candidates-card" aria-label="Candidate register">
+        <div className="positions-list-heading candidate-register-heading figma-candidates-heading">
           <div>
-            {selectedPosition ? <p lang="ta" dir="auto">{selectedPosition.name_ta}</p> : null}
+            <h2 id="candidates-list-title">Candidates</h2>
+            <p>Manage candidates, names and profile photos.</p>
           </div>
-          <div className="positions-list-toolbar candidate-register-toolbar">
-            <label className="positions-election-picker" htmlFor="candidate-election-picker">
-              <span>Election</span>
+          <div className="positions-list-toolbar candidate-register-toolbar figma-candidates-toolbar">
+            <label className="positions-election-picker figma-election-picker" htmlFor="candidate-election-picker">
+              <span className="visually-hidden">Election</span>
               <select
+                aria-label="Election"
                 disabled={addMutation.isPending || statusMutation.isPending || updateMutation.isPending}
                 id="candidate-election-picker"
                 onChange={(event) => {
@@ -248,10 +266,12 @@ export default function CandidatesSetup() {
                   <option key={election.id} value={election.id}>{election.name}</option>
                 ))}
               </select>
+              <img aria-hidden="true" className="figma-election-chevron" src={chevronIcon} />
             </label>
-            <label className="positions-election-picker" htmlFor="candidate-position-picker">
-              <span>Position</span>
+            <label className="positions-election-picker figma-election-picker candidate-position-picker" htmlFor="candidate-position-picker">
+              <span className="visually-hidden">Position</span>
               <select
+                aria-label="Position"
                 disabled={!positions.length || addMutation.isPending || statusMutation.isPending || updateMutation.isPending}
                 id="candidate-position-picker"
                 onChange={(event) => {
@@ -260,14 +280,16 @@ export default function CandidatesSetup() {
                 }}
                 value={selectedPositionId}
               >
+                {!positions.length ? <option value="">No positions created</option> : null}
                 {positions.map((position) => (
                   <option key={position.id} value={position.id}>{position.name_en}</option>
                 ))}
               </select>
+              <img aria-hidden="true" className="figma-election-chevron" src={chevronIcon} />
             </label>
-            <span className="positions-count-badge">{candidates.length} added</span>
-            <button className="button button-primary positions-add-button" disabled={isLocked || !positions.length} onClick={openAddForm} title={isLocked ? 'Candidate setup is available while the election is a draft.' : !positions.length ? 'Add a position first.' : undefined} type="button">
-              Add candidate
+            <button className="button button-primary positions-add-button figma-position-add-button" disabled={isLocked || !positions.length} onClick={openAddForm} title={isLocked ? 'Candidate setup is available while the election is a draft.' : !positions.length ? 'Add a position first.' : undefined} type="button">
+              <img alt="" src={plusIcon} />
+              Add Candidate
             </button>
           </div>
         </div>
@@ -380,15 +402,15 @@ export default function CandidatesSetup() {
             </div>
           ) : candidates.length ? (
             <div className="candidate-position-table">
-            <div className="admin-list-header candidate-position-header" aria-hidden="true">
+            <div className="admin-list-header candidate-position-header figma-candidate-position-header" aria-hidden="true">
               <span>No.</span>
               <span>Photo</span>
-              <span>Candidate</span>
+              <span>Candidate (English / தமிழ்)</span>
               <span>Status</span>
               <span>Action</span>
             </div>
             <ol className="positions-list candidate-position-list">
-              {candidates.map((candidate) => (
+              {displayCandidates.map((candidate) => (
                 <li className={`position-list-item admin-list-row candidate-position-row${candidate.is_active ? '' : ' is-inactive'}`} key={candidate.id}>
                   <span className="position-order">{String(candidate.ballot_no).padStart(2, '0')}</span>
                   {candidate.photo_url ? (
@@ -398,33 +420,33 @@ export default function CandidatesSetup() {
                   )}
                   <div className="position-list-name candidate-position-name">
                     <strong>{candidate.name_en || 'English name not provided'}</strong>
-                    <span className="position-name-separator" aria-hidden="true">-</span>
                     <span lang="ta" dir="auto">{candidate.name_ta}</span>
                   </div>
                   <StatusBadge tone={candidate.is_active ? 'success' : 'neutral'}>
                     {candidate.is_active ? 'Active' : 'Withdrawn'}
                   </StatusBadge>
-                  {!isLocked ? (
-                    <div className="candidate-position-actions">
-                      <button
-                        aria-label={`Edit ${candidate.name_en || candidate.name_ta}`}
-                        className="button button-secondary position-update-button"
-                        disabled={statusMutation.isPending || updateMutation.isPending}
-                        onClick={() => openCandidateEdit(candidate)}
-                        type="button"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="candidate-status-button"
-                        disabled={statusMutation.isPending || updateMutation.isPending}
-                        onClick={() => handleCandidateStatus(candidate)}
-                        type="button"
-                      >
-                        {candidate.is_active ? 'Withdraw' : 'Restore'}
-                      </button>
-                    </div>
-                  ) : null}
+                  <div className="candidate-position-actions position-action-buttons">
+                    <button
+                      aria-label={`Edit ${candidate.name_en || candidate.name_ta}`}
+                      className="position-action-button position-edit-button"
+                      disabled={isLocked || statusMutation.isPending || updateMutation.isPending}
+                      onClick={() => openCandidateEdit(candidate)}
+                      title={`Edit ${candidate.name_en || candidate.name_ta}`}
+                      type="button"
+                    >
+                      <img alt="" src={editIcon} />
+                    </button>
+                    <button
+                      aria-label={`${candidate.is_active ? 'Withdraw' : 'Restore'} ${candidate.name_en || candidate.name_ta}`}
+                      className="position-action-button position-delete-button"
+                      disabled={isLocked || statusMutation.isPending || updateMutation.isPending}
+                      onClick={() => handleCandidateStatus(candidate)}
+                      title={candidate.is_active ? 'Withdraw candidate' : 'Restore candidate'}
+                      type="button"
+                    >
+                      <img alt="" src={trashIcon} />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ol>

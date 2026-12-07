@@ -1,12 +1,11 @@
 """Authentication and first administrator bootstrap endpoints."""
 
 import hashlib
-import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
-from sqlalchemy import select, text, update
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -15,8 +14,6 @@ from app.db.models import StaffAuthSessionRecord, StaffRole, StaffUserRecord
 from app.schemas.auth import (
     AuthSessionResponse,
     AuthenticatedUser,
-    BootstrapAdminRequest,
-    BootstrapAdminResponse,
     LoginRequest,
 )
 from app.security import create_access_token, hash_password, verify_password
@@ -24,7 +21,6 @@ from app.settings import settings
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-_ADMIN_BOOTSTRAP_LOCK_ID = 741_628_451_032
 _REFRESH_COOKIE_NAME = "avc_refresh"
 _REFRESH_TOKEN_DAYS = 7
 _MAX_FAILED_LOGINS = 5
@@ -83,82 +79,6 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
 
 def _refresh_token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-
-@router.post(
-    "/bootstrap-admin",
-    response_model=BootstrapAdminResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def bootstrap_admin(
-    payload: BootstrapAdminRequest,
-    x_bootstrap_token: str | None = Header(default=None, alias="X-Bootstrap-Token"),
-    session: AsyncSession = Depends(get_db_session),
-) -> BootstrapAdminResponse:
-    """Create the first admin exactly once using a secret supplied out of band."""
-    expected_token = settings.admin_bootstrap_token.get_secret_value()
-    if not expected_token:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "BOOTSTRAP_DISABLED", "message": "Admin bootstrap is disabled"},
-        )
-    if not x_bootstrap_token or not hmac.compare_digest(x_bootstrap_token, expected_token):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_BOOTSTRAP_TOKEN", "message": "Invalid bootstrap token"},
-        )
-
-    password_hash = await run_in_threadpool(
-        hash_password, payload.password.get_secret_value()
-    )
-
-    async with session.begin():
-        # Serialize concurrent first-admin requests, including across API workers.
-        await session.execute(
-            text("SELECT pg_advisory_xact_lock(:lock_id)"),
-            {"lock_id": _ADMIN_BOOTSTRAP_LOCK_ID},
-        )
-        existing_admin_id = await session.scalar(
-            select(StaffUserRecord.id)
-            .where(StaffUserRecord.role == StaffRole.ADMIN)
-            .limit(1)
-        )
-        if existing_admin_id is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={"code": "ADMIN_ALREADY_EXISTS", "message": "An admin account already exists"},
-            )
-
-        existing_username_id = await session.scalar(
-            select(StaffUserRecord.id)
-            .where(StaffUserRecord.username == payload.username)
-            .limit(1)
-        )
-        if existing_username_id is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={"code": "USERNAME_ALREADY_EXISTS", "message": "Username is already in use"},
-            )
-
-        admin = StaffUserRecord(
-            username=payload.username,
-            full_name=payload.full_name,
-            password_hash=password_hash,
-            role=StaffRole.ADMIN,
-            is_active=True,
-        )
-        session.add(admin)
-        await session.flush()
-
-        response = BootstrapAdminResponse(
-            id=admin.id,
-            username=admin.username,
-            display_name=admin.full_name or admin.username,
-            role=admin.role,
-            is_active=admin.is_active,
-        )
-
-    return response
 
 
 @router.post("/login", response_model=AuthSessionResponse)

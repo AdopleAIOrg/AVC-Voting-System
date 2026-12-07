@@ -1,6 +1,7 @@
 """Application settings loaded from the backend .env file and environment."""
 
 from pathlib import Path
+import re
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,9 +14,20 @@ class Settings(BaseSettings):
     """Runtime configuration for the FastAPI application."""
 
     db_path: str = Field(validation_alias="DB_PATH")
-    admin_bootstrap_token: SecretStr = Field(
-        default=SecretStr(""),
-        validation_alias="ADMIN_BOOTSTRAP_TOKEN",
+    default_admin_username: str = Field(
+        validation_alias="DEFAULT_ADMIN_USERNAME",
+        min_length=3,
+        max_length=64,
+    )
+    default_admin_full_name: str = Field(
+        validation_alias="DEFAULT_ADMIN_FULL_NAME",
+        min_length=1,
+        max_length=120,
+    )
+    default_admin_password: SecretStr = Field(
+        validation_alias="DEFAULT_ADMIN_PASSWORD",
+        min_length=12,
+        max_length=128,
     )
     access_token_secret: SecretStr = Field(
         default=SecretStr(""),
@@ -63,6 +75,24 @@ class Settings(BaseSettings):
                 "DB_PATH must use PostgreSQL with the asyncpg SQLAlchemy driver"
             )
         return url
+
+    @field_validator("default_admin_username")
+    @classmethod
+    def normalize_default_admin_username(cls, value: str) -> str:
+        username = value.strip().lower()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,63}", username):
+            raise ValueError(
+                "DEFAULT_ADMIN_USERNAME must use letters, numbers, dots, underscores, or hyphens"
+            )
+        return username
+
+    @field_validator("default_admin_full_name")
+    @classmethod
+    def normalize_default_admin_full_name(cls, value: str) -> str:
+        full_name = value.strip()
+        if not full_name:
+            raise ValueError("DEFAULT_ADMIN_FULL_NAME cannot be empty")
+        return full_name
 
 
 settings = Settings()

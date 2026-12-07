@@ -1,6 +1,7 @@
 """Voting terminal session and ballot submission endpoints."""
 
 import hashlib
+import json
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 
 from app.db.connection import get_db_session
 from app.db.models import (
@@ -41,6 +43,30 @@ class BallotSubmission(BaseModel):
 
     idempotency_key: UUID
     selections: list[PositionSelection] = Field(min_length=7, max_length=7)
+
+
+def _ballot_request_hash(
+    *,
+    election_id: int,
+    voter_id: int,
+    system_id: int,
+    payload: BallotSubmission,
+) -> str:
+    """Hash the identity and canonical ballot payload for idempotency checks."""
+    canonical = {
+        "election_id": election_id,
+        "voter_id": voter_id,
+        "system_id": system_id,
+        "selections": [
+            {
+                "position_id": selection.position_id,
+                "candidate_ids": sorted(selection.candidate_ids),
+            }
+            for selection in sorted(payload.selections, key=lambda item: item.position_id)
+        ],
+    }
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 async def _system_from_token(
@@ -187,6 +213,22 @@ async def submit_terminal_ballot(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={"code": "IDEMPOTENCY_KEY_REUSED", "message": "This ballot request key has already been used"},
             )
+        if system.status == SystemStatus.OCCUPIED and system.current_voter_id is not None:
+            current_hash = _ballot_request_hash(
+                election_id=system.election_id,
+                voter_id=system.current_voter_id,
+                system_id=system.id,
+                payload=payload,
+            )
+            if (
+                previous.election_id != system.election_id
+                or previous.voter_id != system.current_voter_id
+                or previous.request_hash != current_hash
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={"code": "IDEMPOTENCY_KEY_REUSED", "message": "This ballot request key belongs to a different voter or ballot"},
+                )
         await session.commit()
         return {**previous.response, "idempotent": True}
 
@@ -259,6 +301,33 @@ async def submit_terminal_ballot(
             detail={"code": "BALLOT_TOTAL_MISMATCH", "message": "Position limits do not match the election ballot total"},
         )
 
+    request_hash = _ballot_request_hash(
+        election_id=election.id,
+        voter_id=voter.id,
+        system_id=system.id,
+        payload=payload,
+    )
+
+    idempotency_record = IdempotencyKeyRecord(
+        endpoint=BALLOT_ENDPOINT,
+        key=key,
+        election_id=election.id,
+        voter_id=voter.id,
+        system_id=system.id,
+        status_code=status.HTTP_102_PROCESSING,
+        request_hash=request_hash,
+        state="PROCESSING",
+    )
+    session.add(idempotency_record)
+    try:
+        await session.flush()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "IDEMPOTENCY_KEY_REUSED", "message": "This ballot request key has already been used"},
+        )
+
     ballot = BallotRecord(
         election_id=election.id,
         voter_id=voter.id,
@@ -284,13 +353,10 @@ async def submit_terminal_ballot(
         details={"election_id": election.id, "voter_id": voter.id, "vote_count": len(vote_pairs)},
     ))
     response = {"status": "SUBMITTED", "ballot_id": ballot.id, "vote_count": len(vote_pairs)}
-    session.add(IdempotencyKeyRecord(
-        endpoint=BALLOT_ENDPOINT,
-        key=key,
-        system_id=system.id,
-        status_code=status.HTTP_201_CREATED,
-        response=response,
-    ))
+    idempotency_record.status_code = status.HTTP_201_CREATED
+    idempotency_record.state = "COMPLETED"
+    idempotency_record.ballot_id = ballot.id
+    idempotency_record.response = response
     try:
         await session.commit()
     except Exception:

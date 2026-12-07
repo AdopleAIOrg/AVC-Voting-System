@@ -1,10 +1,14 @@
-"""Initialize missing election database objects at application startup."""
+"""Initialize the election schema and default administrator at startup."""
+
+import asyncio
 
 from sqlalchemy import text
 
 from app.db import Base
 from app.db.connection import engine
 from app.db.views import DASHBOARD_VIEW_DDL
+from app.security import hash_password
+from app.settings import settings
 
 
 # Serialize create_all across API workers starting against the same database.
@@ -22,6 +26,111 @@ async def initialize_database() -> None:
             {"lock_id": _SCHEMA_INIT_LOCK_ID},
         )
         await connection.run_sync(Base.metadata.create_all)
+        # Keep existing databases aligned with the ballot/idempotency invariants.
+        # This is intentionally a schema migration only; voting data is not
+        # deleted automatically during application startup.
+        await connection.execute(text("DROP INDEX IF EXISTS ux_one_ballot_per_voter"))
+        await connection.execute(text(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_one_ballot_per_election_voter
+            ON ballots (election_id, voter_id)
+            """
+        ))
+
+        existing_admin_id = await connection.scalar(text(
+            "SELECT id FROM staff_users WHERE role = 'ADMIN' LIMIT 1"
+        ))
+        if existing_admin_id is None:
+            username_exists = await connection.scalar(
+                text("SELECT id FROM staff_users WHERE username = :username"),
+                {"username": settings.default_admin_username},
+            )
+            if username_exists is not None:
+                raise RuntimeError(
+                    f"Cannot create default administrator: username "
+                    f"'{settings.default_admin_username}' is already in use"
+                )
+
+            password_hash = await asyncio.to_thread(
+                hash_password,
+                settings.default_admin_password.get_secret_value(),
+            )
+            await connection.execute(
+                text(
+                    """
+                    INSERT INTO staff_users
+                        (username, full_name, password_hash, role, is_active)
+                    VALUES
+                        (:username, :full_name, :password_hash, 'ADMIN', TRUE)
+                    """
+                ),
+                {
+                    "username": settings.default_admin_username,
+                    "full_name": settings.default_admin_full_name,
+                    "password_hash": password_hash,
+                },
+            )
+        await connection.execute(text(
+            """
+            ALTER TABLE idempotency_keys
+                ADD COLUMN IF NOT EXISTS election_id SMALLINT
+                    REFERENCES elections(id),
+                ADD COLUMN IF NOT EXISTS voter_id INTEGER
+                    REFERENCES voters(id),
+                ADD COLUMN IF NOT EXISTS ballot_id BIGINT
+                    REFERENCES ballots(id),
+                ADD COLUMN IF NOT EXISTS request_hash VARCHAR(64),
+                ADD COLUMN IF NOT EXISTS state TEXT NOT NULL DEFAULT 'PROCESSING'
+            """
+        ))
+        await connection.execute(text(
+            """
+            DO $$ BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'ck_idempotency_state'
+                      AND conrelid = 'idempotency_keys'::regclass
+                ) THEN
+                    ALTER TABLE idempotency_keys
+                    ADD CONSTRAINT ck_idempotency_state
+                    CHECK (state IN ('PROCESSING', 'COMPLETED', 'FAILED'));
+                END IF;
+            END $$;
+            """
+        ))
+        await connection.execute(text(
+            """
+            CREATE INDEX IF NOT EXISTS ix_idem_ballot
+            ON idempotency_keys (ballot_id)
+            """
+        ))
+        await connection.execute(text(
+            """
+            CREATE INDEX IF NOT EXISTS ix_idem_voter
+            ON idempotency_keys (election_id, voter_id)
+            """
+        ))
+        # Do not delete or flush application data during startup. Existing
+        # legacy idempotency rows must be migrated or cleared explicitly by
+        # an operator before these columns can become mandatory.
+        await connection.execute(text(
+            """
+            DO $$ BEGIN
+                IF NOT EXISTS (
+                    SELECT 1
+                    FROM idempotency_keys
+                    WHERE election_id IS NULL
+                       OR voter_id IS NULL
+                       OR request_hash IS NULL
+                ) THEN
+                    ALTER TABLE idempotency_keys
+                        ALTER COLUMN election_id SET NOT NULL,
+                        ALTER COLUMN voter_id SET NOT NULL,
+                        ALTER COLUMN request_hash SET NOT NULL;
+                END IF;
+            END $$;
+            """
+        ))
         # create_all creates this field for new databases but does not update
         # an existing voters table, so apply this additive change explicitly.
         await connection.execute(

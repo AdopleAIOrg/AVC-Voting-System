@@ -502,6 +502,19 @@
   --sidebar-width: 276px;
 }
 
+.is-admin-theme .staff-topbar {
+  justify-content: flex-start;
+  gap: 16px;
+}
+
+.is-admin-theme .staff-topbar .breadcrumb {
+  margin-left: 0;
+}
+
+.is-admin-theme .staff-topbar .topbar-actions {
+  margin-left: auto;
+}
+
 .is-admin-theme .staff-sidebar {
   padding: 13px 12px 9px;
   border-right: 0;
