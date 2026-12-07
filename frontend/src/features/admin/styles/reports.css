@@ -920,3 +920,394 @@
     flex-direction: column;
   }
 }
+
+/* Compact Figma reports screen */
+.figma-reports-card {
+  gap: 18px;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid #d9e4f5;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff 0%, #f4f8ff 100%);
+  box-shadow: 0 1px 3px rgb(49 94 166 / 7%);
+}
+
+.reports-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.reports-card-heading h2 {
+  margin: 0 0 3px;
+  color: #071847;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.reports-card-heading p {
+  margin: 0;
+  color: #405679;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.figma-reports-toolbar {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.figma-reports-election-field {
+  position: relative;
+  width: 190px;
+  margin: 0;
+}
+
+.figma-reports-election-field > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.figma-reports-election-field select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d9e4f5;
+  border-radius: 8px;
+  background: #fff;
+  color: #071847;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.figma-reports-toolbar .button {
+  min-width: 96px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.figma-reports-toolbar .button-secondary {
+  border-color: #d9e4f5;
+  background: #fff;
+  color: #071847;
+}
+
+.figma-reports-toolbar .button-secondary:hover:not(:disabled) {
+  border-color: #a9c4e8;
+  background: #f7fbff;
+}
+
+.figma-reports-toolbar .button:disabled {
+  opacity: 0.55;
+}
+
+.figma-reports-card .reports-tabs {
+  width: max-content;
+  max-width: 100%;
+  gap: 7px;
+  overflow-x: auto;
+  border-bottom: 0;
+}
+
+.figma-reports-card .reports-tab {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #f9fcff;
+  color: #071847;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.figma-reports-card .reports-tab:hover {
+  background: #edf4fc;
+  color: #0054e9;
+}
+
+.figma-reports-card .reports-tab.is-active {
+  border: 1px solid rgb(255 255 255 / 40%);
+  background: linear-gradient(180deg, #0865f6, #0045ce);
+  box-shadow: 0 1px 3px rgb(49 94 166 / 7%);
+  color: #fff;
+}
+
+.figma-reports-card .report-view {
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.figma-reports-card .report-section-heading {
+  align-items: center;
+}
+
+.figma-reports-card .report-section-heading h2 {
+  color: #071847;
+  font-size: 17px;
+}
+
+.figma-reports-card .report-section-heading p {
+  color: #405679;
+}
+
+.figma-reports-card .voter-summary-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.figma-reports-card .figma-report-metric {
+  min-height: 72px;
+  gap: 7px;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.figma-reports-card .figma-report-metric span {
+  color: #071847;
+  font-size: 11px;
+}
+
+.figma-reports-card .figma-report-metric strong {
+  color: #071847;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.figma-reports-card .figma-report-metric.is-purple { background: #f0e9ff; }
+.figma-reports-card .figma-report-metric.is-blue { background: #e6f0ff; }
+.figma-reports-card .figma-report-metric.is-red { background: #ffe8ee; }
+.figma-reports-card .figma-report-metric.is-green { background: #e6f7e9; }
+
+.figma-reports-card .figma-report-metric.is-green strong {
+  color: #008a30;
+}
+
+.figma-reports-card .report-chart-section {
+  gap: 14px;
+  padding-top: 18px;
+  border-top-color: #d9e4f5;
+}
+
+.figma-reports-card .report-chart-heading h3 {
+  color: #071847;
+  font-size: 14px;
+}
+
+.figma-reports-card .report-chart-legend span {
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid #d9e4f5;
+  border-radius: 999px;
+  background: #e6f0ff;
+  color: #405679;
+  font-size: 10px;
+}
+
+.figma-reports-card .report-chart-legend span:last-child {
+  background: #e6f7e9;
+}
+
+.figma-reports-card .report-hourly-chart {
+  min-height: 200px;
+  padding-top: 12px;
+  border-bottom-color: #d9e4f5;
+}
+
+.figma-reports-card .reconciliation-metrics {
+  gap: 12px;
+}
+
+.figma-reports-card .reconciliation-metrics > div {
+  min-height: 72px;
+  gap: 7px;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #e6f0ff;
+}
+
+.figma-reports-card .reconciliation-metrics span {
+  color: #071847;
+  font-size: 10px;
+}
+
+.figma-reports-card .reconciliation-metrics strong {
+  color: #071847;
+  font-size: 22px;
+}
+
+.figma-reports-card .reconciliation-check-list {
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #d9e4f5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.figma-reports-card .reconciliation-check-list li {
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #e6f7e9;
+  color: #071847;
+}
+
+.figma-reports-card .reconciliation-check-list li.is-failed {
+  background: #ffe8ee;
+}
+
+.figma-reports-card .reconciliation-check-list li > span {
+  width: 22px;
+  height: 22px;
+  background: #008a30;
+  color: #fff;
+}
+
+.figma-reports-card .reconciliation-check-list li.is-failed > span {
+  background: #a3463b;
+}
+
+.figma-reports-card .reconciliation-check-list li strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.figma-reports-card .reconciliation-check-list small {
+  min-height: 22px;
+  align-content: center;
+  padding: 0 8px;
+  border: 1px solid #d9e4f5;
+  border-radius: 999px;
+  background: #e6f7e9;
+  color: #008a30;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.figma-reports-card .reconciliation-check-list li.is-failed small {
+  background: #ffe8ee;
+  color: #a3463b;
+}
+
+.figma-reports-card .results-position-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #d9e4f5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.figma-reports-card .results-position-card {
+  min-height: 76px;
+  grid-template-columns: 30px minmax(120px, 1fr) minmax(120px, 1fr) 18px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-color: #d9e4f5;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.figma-reports-card .results-position-card:hover {
+  border-color: #9bbce8;
+  background: #f9fcff;
+  box-shadow: none;
+  transform: none;
+}
+
+.figma-reports-card .results-position-card-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.figma-reports-card .results-position-card-title strong {
+  color: #071847;
+  font-size: 14px;
+}
+
+.figma-reports-card .results-position-card-count {
+  display: none;
+}
+
+.figma-reports-card .results-position-card-leader {
+  grid-column: 3;
+  grid-row: 1;
+  min-height: 0;
+  padding: 0;
+  border-top: 0;
+}
+
+.figma-reports-card .results-position-card-action {
+  grid-column: 4;
+  grid-row: 1;
+  justify-content: center;
+  color: #0054e9;
+  font-size: 0;
+}
+
+.figma-reports-card .results-position-card-action span {
+  font-size: 20px;
+}
+
+@media (width <= 900px) {
+  .reports-card-heading {
+    flex-direction: column;
+  }
+
+  .figma-reports-toolbar {
+    width: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}
+
+@media (width <= 760px) {
+  .figma-reports-card .voter-summary-grid,
+  .figma-reports-card .reconciliation-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .figma-reports-card .results-position-card {
+    grid-template-columns: 30px minmax(0, 1fr) 18px;
+  }
+
+  .figma-reports-card .results-position-card-leader {
+    display: none;
+  }
+
+  .figma-reports-card .results-position-card-action {
+    grid-column: 3;
+  }
+}
+
+@media (width <= 480px) {
+  .figma-reports-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .figma-reports-election-field,
+  .figma-reports-toolbar .button {
+    flex: 1 1 140px;
+  }
+
+  .figma-reports-card .voter-summary-grid,
+  .figma-reports-card .reconciliation-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

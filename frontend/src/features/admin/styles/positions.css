@@ -112,10 +112,10 @@
   padding: 0;
   overflow: auto;
   transform: translate(-50%, -50%);
-  border: 1px solid #e1e7ee;
+  border: 1px solid var(--color-border);
   border-radius: 17px;
-  background: #fff;
-  color: #293b4d;
+  background: var(--color-surface);
+  color: var(--color-neutral-900);
   box-shadow: 0 24px 80px rgb(19 40 60 / 24%);
 }
 
@@ -139,7 +139,7 @@
 
 .position-create-heading h2 {
   margin: 5px 0;
-  color: #20374d;
+  color: var(--color-primary);
   font-size: 21px;
 }
 
@@ -155,17 +155,17 @@
   height: 38px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid #e1e7ee;
+  border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: #fff;
-  color: #647486;
+  background: var(--color-surface);
+  color: var(--color-neutral-600);
   cursor: pointer;
   font-size: 24px;
   line-height: 1;
 }
 
 .position-create-close:hover {
-  background: #f5f8fb;
+  background: var(--color-neutral-50);
 }
 
 .position-create-context {
@@ -173,9 +173,9 @@
   align-items: center;
   gap: 9px;
   padding: 11px 13px;
-  border: 1px solid #e5edf4;
+  border: 1px solid var(--color-primary-soft);
   border-radius: 10px;
-  background: #f7fafd;
+  background: var(--color-primary-soft);
   font-size: 12px;
 }
 
@@ -184,7 +184,7 @@
 }
 
 .position-create-context strong {
-  color: #315b7e;
+  color: var(--color-primary);
 }
 
 .position-create-names,
@@ -208,13 +208,13 @@
   min-width: 0;
   margin: 0;
   padding: 14px;
-  border: 1px solid #e5edf4;
+  border: 1px solid var(--color-primary-soft);
   border-radius: 12px;
 }
 
 .position-vote-limits legend {
   padding: 0 7px;
-  color: #315b7e;
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 700;
 }
@@ -235,7 +235,7 @@
   justify-content: flex-end;
   gap: 10px;
   padding-top: 15px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid var(--color-border);
 }
 
 .next-position-rule {
@@ -399,6 +399,14 @@
 
 .position-create-actions .button-primary {
   min-width: 190px;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  box-shadow: 0 5px 12px rgb(31 78 121 / 16%);
+}
+
+.position-create-actions .button-primary:hover:not(:disabled) {
+  border-color: var(--color-primary-dark);
+  background: var(--color-primary-dark);
 }
 
 .ballot-rules-card {

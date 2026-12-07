@@ -1,6 +1,6 @@
 """Administrator election creation and configuration endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -190,11 +190,27 @@ async def _get_draft_election(
 )
 async def create_election(
     payload: ElectionWriteRequest,
+    response: Response,
     _: StaffUserRecord = Depends(require_admin),
     session: AsyncSession = Depends(get_db_session),
 ) -> ElectionRecord:
     """Create a new draft election."""
     await _lock_election_setup(session)
+    existing = await session.scalar(
+        select(ElectionRecord)
+        .where(
+            func.lower(ElectionRecord.name) == payload.name.casefold(),
+            ElectionRecord.election_date == payload.election_date,
+            ElectionRecord.status == "DRAFT",
+        )
+        .order_by(ElectionRecord.id.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return existing
+
     election = ElectionRecord(
         name=payload.name,
         election_date=payload.election_date,

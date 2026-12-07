@@ -18,10 +18,10 @@ const checkLabels = {
 }
 
 const countCards = [
-  { key: 'total_voters', label: 'Total voters' },
-  { key: 'entered_voters', label: 'Entered, not voted' },
-  { key: 'voted_voters', label: 'Voted' },
-  { key: 'not_entered_voters', label: 'Not entered' },
+  { key: 'total_voters', label: 'Total Voters', tone: 'purple' },
+  { key: 'voted_voters', label: 'Voted', tone: 'blue' },
+  { key: 'not_entered_voters', label: 'Not Entered', tone: 'red' },
+  { key: 'turnout', label: 'Turnout', tone: 'green' },
 ]
 
 function formatCount(value) {
@@ -303,10 +303,15 @@ export default function ReportsWorkspace() {
   }
 
   return (
-    <section className="reports-workspace" aria-label="Election reports">
-      <header className="reports-toolbar">
+    <section className="reports-workspace figma-reports-card" aria-label="Election reports">
+      <div className="reports-card-heading">
+        <div>
+          <h2>Reports</h2>
+          <p>View turnout, reconciliation and final results.</p>
+        </div>
+        <header className="reports-toolbar figma-reports-toolbar">
         {elections.length ? (
-          <label className="form-field reports-election-field" htmlFor="reports-election">
+          <label className="form-field reports-election-field figma-reports-election-field" htmlFor="reports-election">
             <span>Election</span>
             <select
               id="reports-election"
@@ -343,7 +348,8 @@ export default function ReportsWorkspace() {
             Export Excel
           </button>
         </div>
-      </header>
+        </header>
+      </div>
 
       {electionsQuery.isPending ? <p role="status">Loading elections…</p> : null}
       {electionsQuery.isError ? <p className="form-error" role="alert">{electionsQuery.error.message}</p> : null}
@@ -396,12 +402,20 @@ export default function ReportsWorkspace() {
               {turnoutQuery.data ? (
                 <>
                   <div className="voter-summary-grid">
-                    {countCards.map((card) => (
-                      <article className="voter-summary-card" key={card.key}>
+                    {countCards.map((card) => {
+                      const turnout = Number(turnoutQuery.data.summary.total_voters ?? 0)
+                        ? (Number(turnoutQuery.data.summary.voted_voters ?? 0) / Number(turnoutQuery.data.summary.total_voters)) * 100
+                        : 0
+                      const value = card.key === 'turnout'
+                        ? `${turnout.toFixed(2)}%`
+                        : formatCount(turnoutQuery.data.summary[card.key])
+                      return (
+                      <article className={`voter-summary-card figma-report-metric is-${card.tone}`} key={card.key}>
                         <span>{card.label}</span>
-                        <strong>{formatCount(turnoutQuery.data.summary[card.key])}</strong>
+                        <strong>{value}</strong>
                       </article>
-                    ))}
+                      )
+                    })}
                   </div>
                   <section className="report-chart-section" aria-labelledby="turnout-hourly-title">
                     <div className="report-section-heading report-chart-heading">

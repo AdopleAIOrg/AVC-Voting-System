@@ -290,23 +290,11 @@ export default function PositionsSetup() {
           </div>
 
           <div className="position-create-names">
-            <label className="form-field" htmlFor="position-name-en">
-              <span className="position-required">Position name (English)</span>
-              <input
-                autoComplete="off"
-                autoFocus
-                id="position-name-en"
-                maxLength={120}
-                onChange={(event) => setNameEn(event.target.value)}
-                placeholder="For example, President"
-                required
-                value={nameEn}
-              />
-            </label>
             <label className="form-field" htmlFor="position-name-ta">
               <span className="position-required">Position name (Tamil)</span>
               <input
                 autoComplete="off"
+                autoFocus
                 id="position-name-ta"
                 lang="ta"
                 maxLength={120}
@@ -314,6 +302,18 @@ export default function PositionsSetup() {
                 placeholder="Enter the position name in Tamil"
                 required
                 value={nameTa}
+              />
+            </label>
+            <label className="form-field" htmlFor="position-name-en">
+              <span className="position-required">Position name (English)</span>
+              <input
+                autoComplete="off"
+                id="position-name-en"
+                maxLength={120}
+                onChange={(event) => setNameEn(event.target.value)}
+                placeholder="For example, President"
+                required
+                value={nameEn}
               />
             </label>
           </div>

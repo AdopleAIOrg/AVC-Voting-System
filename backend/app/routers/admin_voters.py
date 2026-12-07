@@ -18,8 +18,8 @@ router = APIRouter(prefix="/admin/voters", tags=["admin voters"])
 _VOTER_IMPORT_LOCK_ID = 741_628_451_036
 _MAX_CSV_BYTES = 10 * 1024 * 1024
 _MAX_CSV_ROWS = 20_000
-_REQUIRED_COLUMNS = {"serial_no", "name"}
-_OPTIONAL_COLUMNS = {"father_husband_name", "photo", "thokuthi", "age", "gender", "address"}
+_REQUIRED_COLUMNS = {"serial_no", "name", "father_husband_name", "thokuthi", "address"}
+_OPTIONAL_COLUMNS = {"photo", "age", "gender"}
 _IGNORED_COLUMNS = {"status"}
 _ALL_COLUMNS = _REQUIRED_COLUMNS | _OPTIONAL_COLUMNS | _IGNORED_COLUMNS
 _HEADER_ALIASES = {
@@ -45,13 +45,7 @@ _HEADER_ALIASES = {
     "status": "status",
 }
 _GENDER_ALIASES = {
-    "m": "M",
-    "male": "M",
-    "man": "M",
     "ஆண்": "M",
-    "f": "F",
-    "female": "F",
-    "woman": "F",
     "பெண்": "F",
 }
 
@@ -144,6 +138,12 @@ def _parse_csv(data: bytes) -> tuple[list[dict[str, object]], list[dict[str, obj
 
             if not name:
                 row_errors.append("name is required")
+            if not father_husband_name:
+                row_errors.append("father_husband_name is required")
+            if not thokuthi:
+                row_errors.append("thokuthi is required")
+            if not address:
+                row_errors.append("address is required")
             if age_value:
                 try:
                     age = int(age_value)
@@ -155,7 +155,7 @@ def _parse_csv(data: bytes) -> tuple[list[dict[str, object]], list[dict[str, obj
             else:
                 age = None
             if len(gender_value) > 1:
-                row_errors.append("gender must be M/F, Male/Female, or ஆண்/பெண்")
+                row_errors.append("gender must be ஆண் or பெண்")
             if address and len(address) > 2_000:
                 row_errors.append("address must be 2000 characters or fewer")
             if father_husband_name and len(father_husband_name) > 2_000:

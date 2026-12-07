@@ -6,8 +6,13 @@ import { adminApi } from '../../api/adminApi.js'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import { formatIstDateTime } from '../../utils/dateTime.js'
+import editBlueIcon from './assets/systems/edit-blue.svg'
+import monitorWhiteIcon from './assets/systems/monitor-white.svg'
+import downloadIcon from './assets/systems/download.svg'
+import chevronIcon from './assets/positions/chevron.svg'
 
 const BOOTHS_PER_PAGE = 5
+const EMPTY_DESKS = []
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -91,7 +96,7 @@ export default function SystemsWorkspace() {
   })
   const staff = staffQuery.data ?? []
   const monitorOfficers = staff.filter((person) => person.role === 'MONITOR_OFFICER' && person.is_active)
-  const desks = systemQuery.data?.desks ?? []
+  const desks = systemQuery.data?.desks ?? EMPTY_DESKS
   const totalBoothPages = Math.max(1, Math.ceil(desks.length / BOOTHS_PER_PAGE))
   const currentBoothPage = Math.min(boothPage, totalBoothPages)
   const visibleDesks = desks.slice((currentBoothPage - 1) * BOOTHS_PER_PAGE, currentBoothPage * BOOTHS_PER_PAGE)
@@ -242,9 +247,14 @@ export default function SystemsWorkspace() {
       {isLocked ? <p className="systems-notice">Booth assignments and system registration are locked after the election opens. System activation can still be changed below.</p> : null}
       {actionError ? <p className={actionError.includes('created') || actionError.includes('saved') || actionError.includes('downloaded') ? 'systems-success' : 'form-error'} role="status">{actionError}</p> : null}
 
-      <section className="systems-card systems-overview-card">
-        <div className="systems-token-export-controls">
-          <label className="form-field systems-election-field" htmlFor="systems-election">
+      <section className="systems-card systems-overview-card figma-systems-card">
+        <div className="figma-systems-heading">
+          <div>
+            <h2>Booths &amp; Systems</h2>
+            <p>Assign booths and register voting systems.</p>
+          </div>
+          <div className="systems-token-export-controls figma-systems-toolbar">
+          <label className="form-field systems-election-field figma-systems-election-field" htmlFor="systems-election">
             <span>Election</span>
             <select id="systems-election" onChange={(event) => {
               setElectionId(event.target.value)
@@ -256,7 +266,7 @@ export default function SystemsWorkspace() {
             </select>
           </label>
           <button
-            className="button button-primary"
+            className="button button-secondary figma-systems-export-button"
             disabled={!canIssueDeviceToken || !systemQuery.data?.system_count || exportTokensMutation.isPending}
             onClick={() => {
               const confirmed = window.confirm(
@@ -266,11 +276,14 @@ export default function SystemsWorkspace() {
             }}
             type="button"
           >
+            <img alt="" aria-hidden="true" src={downloadIcon} />
             {exportTokensMutation.isPending ? 'Preparing CSV…' : 'Generate and download CSV'}
           </button>
-          <button className="button button-secondary" disabled={isLocked} onClick={() => setIsSetupOpen(true)} type="button">
-            Set up booths and systems
+          <button className="button button-primary figma-systems-setup-button" disabled={isLocked} onClick={() => setIsSetupOpen(true)} type="button">
+            <img alt="" aria-hidden="true" src={monitorWhiteIcon} />
+            Set Up
           </button>
+          </div>
         </div>
         {exportTokensMutation.isError ? <p className="form-error" role="alert">{exportTokensMutation.error.message}</p> : null}
 
@@ -357,7 +370,7 @@ export default function SystemsWorkspace() {
         {systemQuery.isError ? <p className="form-error" role="alert">{systemQuery.error.message}</p> : null}
         {!systemQuery.isPending && !systemQuery.isError && !desks.length ? <p className="systems-notice">No booths have been created.</p> : null}
         {desks.length ? (
-          <div className="systems-booth-list">
+          <div className="systems-booth-list figma-systems-booth-list">
             <div className="systems-booth-list-header admin-list-header" aria-hidden="true">
               <span>No.</span>
               <span>Booth</span>
@@ -372,20 +385,23 @@ export default function SystemsWorkspace() {
             const systemsListId = `desk-systems-${desk.id}`
             return (
               <article className="systems-booth-list-item" key={desk.id}>
-                <div className="systems-booth-list-row admin-list-row">
+                <div className="systems-booth-list-row admin-list-row figma-systems-booth-row">
                   <span className="systems-booth-list-number">{String(index + 1).padStart(2, '0')}</span>
                   <strong className="systems-booth-list-name">Booth {desk.desk_no}</strong>
-                  <label className="form-field systems-booth-list-field">
+                  <label className="form-field systems-booth-list-field figma-booth-officer-field">
                     <span>Booth officer</span>
                     <select aria-label={`Booth officer for booth ${desk.desk_no}`} disabled={isLocked || staffQuery.isPending} id={`desk-officer-${desk.id}`} onChange={(event) => setAssignmentDrafts((current) => ({ ...current, [desk.id]: { ...draft, officer_id: event.target.value } }))} value={draft.officer_id}>
                       <option value="">Unassigned</option>
                       {monitorOfficers.map((person) => <option key={person.id} value={person.id}>{getStaffName(person)}</option>)}
                     </select>
+                    <img alt="" aria-hidden="true" className="figma-booth-select-chevron" src={chevronIcon} />
                   </label>
                   <button aria-controls={systemsListId} aria-expanded={isExpanded} className="button button-secondary systems-assigned-systems-button" onClick={() => setExpandedBoothId(isExpanded ? null : desk.id)} type="button">
-                    Assigned systems ({desk.systems.length})
+                    {desk.systems.length} system{desk.systems.length === 1 ? '' : 's'}
                   </button>
-                  <button className="button button-secondary systems-save-assignment-button" disabled={isLocked || assignMutation.isPending} onClick={() => saveAssignment(desk)} type="button">{assignMutation.isPending ? 'Saving…' : 'Save assignment'}</button>
+                  <button aria-label={`Save assignment for booth ${desk.desk_no}`} className="button button-secondary systems-save-assignment-button figma-systems-edit-button" disabled={isLocked || assignMutation.isPending} onClick={() => saveAssignment(desk)} title={assignMutation.isPending ? 'Saving assignment' : 'Save assignment'} type="button">
+                    <img alt="" aria-hidden="true" src={editBlueIcon} />
+                  </button>
                 </div>
                 <div className="systems-booth-list-devices" hidden={!isExpanded} id={systemsListId}>
                   {isExpanded && (desk.systems.length ? (

@@ -343,10 +343,10 @@ class BallotRecord(Base):
             name="ck_ballots_status",
         ),
         Index(
-            "ux_one_ballot_per_voter",
+            "ux_one_ballot_per_election_voter",
+            "election_id",
             "voter_id",
             unique=True,
-            postgresql_where=text("status = 'SUBMITTED'"),
         ),
         Index("ix_ballots_election", "election_id", "submitted_at"),
         Index("ix_ballots_voter", "voter_id"),
@@ -407,15 +407,31 @@ class IdempotencyKeyRecord(Base):
     __tablename__ = "idempotency_keys"
     __table_args__ = (
         PrimaryKeyConstraint("endpoint", "key", name="pk_idempotency_keys"),
+        CheckConstraint(
+            "state IN ('PROCESSING', 'COMPLETED', 'FAILED')",
+            name="ck_idempotency_state",
+        ),
         Index("ix_idem_created", "created_at"),
+        Index("ix_idem_ballot", "ballot_id"),
+        Index("ix_idem_voter", "election_id", "voter_id"),
     )
 
     endpoint: Mapped[str] = mapped_column(Text, nullable=False)
     key: Mapped[str] = mapped_column(Text, nullable=False)
-    system_id: Mapped[int | None] = mapped_column(
+    election_id: Mapped[int] = mapped_column(
+        SmallInteger,
+        ForeignKey("elections.id"),
+        nullable=False,
+    )
+    voter_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("voters.id"),
+        nullable=False,
+    )
+    system_id: Mapped[int] = mapped_column(
         SmallInteger,
         ForeignKey("voting_systems.id"),
-        nullable=True,
+        nullable=False,
     )
     staff_id: Mapped[int | None] = mapped_column(
         Integer,
@@ -423,6 +439,18 @@ class IdempotencyKeyRecord(Base):
         nullable=True,
     )
     status_code: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    state: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        default="PROCESSING",
+        server_default=text("'PROCESSING'"),
+    )
+    ballot_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("ballots.id"),
+        nullable=True,
+    )
     response: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

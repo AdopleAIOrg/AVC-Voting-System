@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { adminApi } from '../../api/adminApi.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import { useAuthStore } from '../../stores/authStore.js'
+import plusIcon from './assets/positions/plus.svg'
 
 const STAFF_ROLES = [
   { value: 'ADMIN', label: 'Administrator' },
@@ -91,18 +92,20 @@ export default function StaffWorkspace() {
 
   return (
     <div className="staff-workspace">
-      <section className="positions-list-card" aria-labelledby="staff-list-title">
-        <div className="positions-list-heading staff-register-heading">
+      <section className="positions-list-card figma-staff-card" aria-labelledby="staff-list-title">
+        <div className="positions-list-heading staff-register-heading figma-staff-heading">
           <div>
-            <h2 id="staff-list-title">Staff accounts</h2>
+            <h2 id="staff-list-title">Staff Accounts</h2>
+            <p>Create and manage staff accounts and roles.</p>
           </div>
-          <div className="positions-list-toolbar staff-register-toolbar">
-            <span className="positions-count-badge">{staff.length} account{staff.length === 1 ? '' : 's'}</span>
+          <div className="positions-list-toolbar staff-register-toolbar figma-staff-toolbar">
+            <span className="positions-count-badge figma-staff-count">{staff.length} account{staff.length === 1 ? '' : 's'}</span>
             {staffQuery.isError ? (
               <button className="button button-secondary" onClick={() => staffQuery.refetch()} type="button">Retry</button>
             ) : null}
-            <button className="button button-primary positions-add-button" onClick={openCreateForm} type="button">
-              Add staff account
+            <button className="button button-primary positions-add-button figma-staff-add-button" onClick={openCreateForm} type="button">
+              <img alt="" aria-hidden="true" src={plusIcon} />
+              Add Staff
             </button>
           </div>
         </div>
@@ -113,7 +116,7 @@ export default function StaffWorkspace() {
         ) : staffQuery.isError ? (
           <p className="form-error" role="alert">{staffQuery.error.message}</p>
         ) : staff.length ? (
-          <div className="staff-register-table">
+          <div className="staff-register-table figma-staff-table">
             <div className="staff-register-header admin-list-header">
               <span>No.</span>
               <span>Staff name</span>
