@@ -978,6 +978,89 @@
   gap: 8px;
 }
 
+.election-dashboard-activity-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.election-dashboard-export-button {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 10px;
+}
+
+.election-dashboard-export-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  color: #647486;
+  font-size: 10px;
+}
+
+.election-dashboard-reconciliation {
+  grid-column: auto;
+  order: 1;
+  height: auto;
+  min-height: 150px;
+}
+
+.election-dashboard-activity {
+  grid-column: 1 / -1;
+  order: 2;
+}
+
+.election-dashboard-reconciliation-status,
+.election-dashboard-reconciliation-checks .is-passed,
+.election-dashboard-reconciliation-checks .is-failed {
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.election-dashboard-reconciliation-status.is-passed,
+.election-dashboard-reconciliation-checks .is-passed {
+  color: #087f3f;
+}
+
+.election-dashboard-reconciliation-status.is-failed,
+.election-dashboard-reconciliation-checks .is-failed {
+  color: #b42318;
+}
+
+.election-dashboard-reconciliation-status.is-progress {
+  color: #647486;
+}
+
+.election-dashboard-reconciliation-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 14px;
+}
+
+.election-dashboard-reconciliation-summary span {
+  display: grid;
+  gap: 4px;
+  color: #647486;
+  font-size: 11px;
+}
+
+.election-dashboard-reconciliation-summary strong {
+  color: #071847;
+  font-size: 18px;
+}
+
+.election-dashboard-reconciliation-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 11px;
+}
+
 .election-dashboard-legend {
   display: flex;
   gap: 15px;
@@ -1039,6 +1122,14 @@
   height: 100%;
 }
 
+.election-dashboard-chart-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .election-dashboard-chart-days {
   position: absolute;
   right: 0;
@@ -1070,6 +1161,10 @@
 
   .election-dashboard-details {
     grid-template-columns: 1fr;
+  }
+
+  .election-dashboard-reconciliation-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

@@ -127,6 +127,7 @@ export default function EntryHome() {
 
   return (
     <div className="entry-page">
+      <h1 className="entry-page-title">{t('entry.title')}</h1>
       <div className="entry-workspace">
         <section className="entry-checkin-card" aria-labelledby="entry-search-title">
           <div className="entry-card-heading">
@@ -213,7 +214,7 @@ export default function EntryHome() {
                 {logQuery.data.items.map((item) => (
                   <article className="entry-log-row" key={item.id}>
                     <div className="entry-log-voter">
-                      <span className="entry-serial">{item.serial_no}</span>
+                      <span className="entry-serial">{t('entry.voterNumber', { number: item.serial_no })}</span>
                       <strong>{item.name}</strong>
                     </div>
                     <time dateTime={item.entered_at}>{formatIstTime(item.entered_at, true)}</time>

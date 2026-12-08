@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 
@@ -7,39 +7,11 @@ import BallotHeader from '../../components/ui/BallotHeader.jsx'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
 const reportTabs = [
-  { key: 'TURNOUT', label: 'Turnout' },
-  { key: 'RECONCILIATION', label: 'Reconciliation' },
   { key: 'RESULTS', label: 'Results' },
-]
-
-const checkLabels = {
-  voted_voters_match_valid_ballots: 'Voters marked VOTED match valid submitted ballots',
-  vote_rows_match_ballot_total: 'Submitted vote rows match the configured ballot total',
-}
-
-const countCards = [
-  { key: 'total_voters', label: 'Total Voters', tone: 'purple' },
-  { key: 'voted_voters', label: 'Voted', tone: 'blue' },
-  { key: 'not_entered_voters', label: 'Not Entered', tone: 'red' },
-  { key: 'turnout', label: 'Turnout', tone: 'green' },
 ]
 
 function formatCount(value) {
   return Number(value ?? 0).toLocaleString()
-}
-
-function formatHour(value) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Kolkata',
-        day: 'numeric',
-        month: 'short',
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-      }).format(date)
 }
 
 function CandidatePortrait({ candidate, eager = false }) {
@@ -60,12 +32,7 @@ function CandidatePortrait({ candidate, eager = false }) {
   )
 }
 
-function ResultsPrintReport({ election, positions, isOpen, turnoutSummary }) {
-  const totalVoters = Number(turnoutSummary?.total_voters ?? 0)
-  const votedVoters = Number(turnoutSummary?.voted_voters ?? 0)
-  const turnoutPercentage = !turnoutSummary
-    ? '—'
-    : totalVoters ? `${((votedVoters / totalVoters) * 100).toFixed(1)} %` : '0.0 %'
+function ResultsPrintReport({ election, positions, isOpen }) {
   return (
     <div className="results-print-root">
       {positions.map((position) => (
@@ -75,11 +42,6 @@ function ResultsPrintReport({ election, positions, isOpen, turnoutSummary }) {
             <strong>{election.name}</strong>
             <span>{isOpen ? 'LIVE RESULTS' : 'FINAL RESULTS'} · {election.status}</span>
           </div>
-          <section className="results-print-summary" aria-label="Election turnout summary">
-            <div><span>மொத்த வாக்காளர்களின் எண்ணிக்கை</span><strong>{turnoutSummary ? formatCount(totalVoters) : '—'}</strong></div>
-            <div><span>வாக்களித்த வாக்காளர்களின் எண்ணிக்கை</span><strong>{turnoutSummary ? formatCount(votedVoters) : '—'}</strong></div>
-            <div><span>வாக்களித்த வாக்காளர்களின் சதவீதம்</span><strong>{turnoutPercentage}</strong></div>
-          </section>
           <section className="results-print-position">
             <div className="results-print-position-heading">
               <span>{String(position.display_order).padStart(2, '0')}</span>
@@ -133,7 +95,7 @@ function ResultsPrintReport({ election, positions, isOpen, turnoutSummary }) {
 export default function ReportsWorkspace() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [activeTab, setActiveTab] = useState('TURNOUT')
+  const [activeTab, setActiveTab] = useState('RESULTS')
   const [exportJobId, setExportJobId] = useState('')
   const [downloadError, setDownloadError] = useState('')
   const [printingResults, setPrintingResults] = useState(false)
@@ -179,12 +141,6 @@ export default function ReportsWorkspace() {
     }
   }, [printingResults])
 
-  const turnoutQuery = useQuery({
-    queryKey: ['admin', 'reports', 'turnout', selectedElectionId],
-    queryFn: () => adminApi.getTurnoutReport(selectedElectionId),
-    enabled: Boolean(selectedElectionId),
-    refetchInterval: 15_000,
-  })
   const reconciliationQuery = useQuery({
     queryKey: ['admin', 'reports', 'reconciliation', selectedElectionId],
     queryFn: () => adminApi.getReconciliationReport(selectedElectionId),
@@ -222,15 +178,6 @@ export default function ReportsWorkspace() {
     refetchInterval: (query) => ['QUEUED', 'RUNNING'].includes(query.state.data?.status) ? 1_500 : false,
   })
 
-  const hourlyMaximum = useMemo(() => {
-    const values = (turnoutQuery.data?.hourly ?? []).flatMap((hour) => [hour.entered, hour.voted])
-    return Math.max(1, ...values)
-  }, [turnoutQuery.data])
-  const hourlyRows = useMemo(
-    () => [...(turnoutQuery.data?.hourly ?? [])].sort((left, right) =>
-      new Date(left.hour).getTime() - new Date(right.hour).getTime()),
-    [turnoutQuery.data?.hourly],
-  )
   const resultsPositions = resultsQuery.data?.positions ?? []
   const requestedPositionId = searchParams.get('position')
   const selectedPosition = resultsPositions.find(
@@ -240,18 +187,13 @@ export default function ReportsWorkspace() {
     && resultsAvailable
     && Boolean(resultsQuery.data)
     && resultsPositions.length > 0
-  const canExportActiveReport = activeTab === 'TURNOUT'
-    || (activeTab === 'RECONCILIATION' && isClosed)
-    || (activeTab === 'RESULTS' && resultsAvailable)
+  const canExportActiveReport = activeTab === 'RESULTS' && resultsAvailable
 
   function requestExport(exportFormat) {
     if (!selectedElectionId) return
-    const reportType = activeTab === 'RESULTS'
-      ? 'FINAL_RESULTS'
-      : activeTab
     exportMutation.mutate({
       election_id: Number(selectedElectionId),
-      report_type: reportType,
+      report_type: 'FINAL_RESULTS',
       export_format: exportFormat,
     })
   }
@@ -307,7 +249,7 @@ export default function ReportsWorkspace() {
       <div className="reports-card-heading">
         <div>
           <h2>Reports</h2>
-          <p>View turnout, reconciliation and final results.</p>
+          <p>View final election results.</p>
         </div>
         <header className="reports-toolbar figma-reports-toolbar">
         {elections.length ? (
@@ -385,116 +327,6 @@ export default function ReportsWorkspace() {
             </div>
           ) : null}
 
-          {activeTab === 'TURNOUT' ? (
-            <section className="report-view" aria-labelledby="turnout-report-title">
-              <div className="report-section-heading">
-                <div>
-                  <p className="eyebrow">LIVE REPORT</p>
-                  <h2 id="turnout-report-title">Turnout</h2>
-                  <p>Voter progress for {selectedElection.name}.</p>
-                </div>
-                <span className="report-updated-at">
-                  {turnoutQuery.data?.election_status === 'OPEN' ? 'Updates every 15 seconds' : selectedElection.status}
-                </span>
-              </div>
-              {turnoutQuery.isPending ? <p role="status">Loading turnout…</p> : null}
-              {turnoutQuery.isError ? <p className="form-error" role="alert">{turnoutQuery.error.message}</p> : null}
-              {turnoutQuery.data ? (
-                <>
-                  <div className="voter-summary-grid">
-                    {countCards.map((card) => {
-                      const turnout = Number(turnoutQuery.data.summary.total_voters ?? 0)
-                        ? (Number(turnoutQuery.data.summary.voted_voters ?? 0) / Number(turnoutQuery.data.summary.total_voters)) * 100
-                        : 0
-                      const value = card.key === 'turnout'
-                        ? `${turnout.toFixed(2)}%`
-                        : formatCount(turnoutQuery.data.summary[card.key])
-                      return (
-                      <article className={`voter-summary-card figma-report-metric is-${card.tone}`} key={card.key}>
-                        <span>{card.label}</span>
-                        <strong>{value}</strong>
-                      </article>
-                      )
-                    })}
-                  </div>
-                  <section className="report-chart-section" aria-labelledby="turnout-hourly-title">
-                    <div className="report-section-heading report-chart-heading">
-                      <div>
-                        <h3 id="turnout-hourly-title">Entries and votes by hour</h3>
-                        <p>Counts are grouped by hour. Times are shown in IST (12-hour format).</p>
-                      </div>
-                      <div className="report-chart-legend">
-                        <span><i className="is-entry" />Entered</span>
-                        <span><i className="is-voted" />Voted</span>
-                      </div>
-                    </div>
-                    {hourlyRows.length ? (
-                      <div className="report-hourly-chart">
-                        {hourlyRows.map((hour) => (
-                          <div className="report-hour-column" key={hour.hour}>
-                            <div className="report-hour-bars" title={`Entered ${hour.entered}; voted ${hour.voted}`}>
-                              <span className="report-hour-series">
-                                <strong className="is-entry-count">{formatCount(hour.entered)}</strong>
-                                <i className="is-entry" style={{ height: `${hour.entered ? Math.max(4, (hour.entered / hourlyMaximum) * 78) : 0}%` }} />
-                              </span>
-                              <span className="report-hour-series">
-                                <strong className="is-voted-count">{formatCount(hour.voted)}</strong>
-                                <i className="is-voted" style={{ height: `${hour.voted ? Math.max(4, (hour.voted / hourlyMaximum) * 78) : 0}%` }} />
-                              </span>
-                            </div>
-                            <small>{formatHour(hour.hour)}</small>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="reports-empty">No entry or vote activity has been recorded.</p>
-                    )}
-                  </section>
-                </>
-              ) : null}
-            </section>
-          ) : null}
-
-          {activeTab === 'RECONCILIATION' ? (
-            <section className="report-view" aria-labelledby="reconciliation-title">
-              <div className="report-section-heading">
-                <div>
-                  <p className="eyebrow">FINAL CHECKS</p>
-                  <h2 id="reconciliation-title">Reconciliation</h2>
-                  <p>Results remain locked until the election is closed and these checks pass.</p>
-                </div>
-              </div>
-              {reconciliationQuery.isPending ? <p role="status">Checking ballots and vote records…</p> : null}
-              {reconciliationQuery.isError ? <p className="form-error" role="alert">{reconciliationQuery.error.message}</p> : null}
-              {reconciliationQuery.data ? (
-                <>
-                  <div className="reconciliation-metrics">
-                    <div><span>Voters marked VOTED</span><strong>{formatCount(reconciliationQuery.data.voted_voters)}</strong></div>
-                    <div><span>Valid ballots</span><strong>{formatCount(reconciliationQuery.data.valid_ballots)}</strong></div>
-                    <div><span>Submitted vote rows</span><strong>{formatCount(reconciliationQuery.data.submitted_votes)}</strong></div>
-                    <div><span>Expected vote rows</span><strong>{formatCount(reconciliationQuery.data.expected_votes)}</strong></div>
-                  </div>
-                  <ul className="reconciliation-check-list">
-                    {Object.entries(reconciliationQuery.data.checks).map(([key, passed]) => (
-                      <li className={passed ? 'is-passed' : 'is-failed'} key={key}>
-                        <span aria-hidden="true">{passed ? '✓' : '!'}</span>
-                        <strong>{checkLabels[key]}</strong>
-                        <small>{passed ? 'Passed' : 'Needs review'}</small>
-                      </li>
-                    ))}
-                  </ul>
-                  {!reconciliationQuery.data.is_closed ? (
-                    <p className="report-lock-message">Close the election to complete final reconciliation.</p>
-                  ) : reconciliationQuery.data.ready_to_publish ? (
-                    <p className="report-success-message" role="status">All reconciliation checks passed. Final results are available.</p>
-                  ) : (
-                    <p className="form-error" role="alert">Reconciliation did not pass. Review the counts before releasing results.</p>
-                  )}
-                </>
-              ) : null}
-            </section>
-          ) : null}
-
           {activeTab === 'RESULTS' ? (
             <section className="report-view" aria-labelledby="final-results-title">
               <div className="report-section-heading">
@@ -529,7 +361,7 @@ export default function ReportsWorkspace() {
               {selectedElection.status === 'DRAFT' ? <p className="report-lock-message">Results will appear after the election opens.</p> : null}
               {isClosed && reconciliationQuery.isPending ? <p role="status">Checking reconciliation before showing results…</p> : null}
               {isClosed && reconciliationQuery.data && !reconciliationPassed ? (
-                <p className="report-lock-message">Final results are hidden until reconciliation passes. Review the Reconciliation tab.</p>
+                <p className="report-lock-message">Final results are hidden until reconciliation passes. Review the reconciliation status on the dashboard.</p>
               ) : null}
               {resultsAvailable && resultsQuery.isPending ? <p role="status">Loading results…</p> : null}
               {resultsAvailable && resultsQuery.isError ? <p className="form-error" role="alert">{resultsQuery.error.message}</p> : null}
@@ -617,7 +449,6 @@ export default function ReportsWorkspace() {
           election={selectedElection}
           isOpen={isOpen}
           positions={selectedPosition ? [selectedPosition] : resultsPositions}
-          turnoutSummary={turnoutQuery.data?.summary}
         />
       ) : null}
     </section>

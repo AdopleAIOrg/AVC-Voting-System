@@ -24,6 +24,7 @@ from app.routers.entry import router as entry_router
 from app.routers.monitor import router as monitor_router
 from app.routers.booth import router as booth_router
 from app.services.report_exports import run_report_export_worker
+from app.services.ballot_cache import close_ballot_cache
 from app.storage import MEDIA_ROOT, ensure_media_directories
 
 
@@ -41,6 +42,7 @@ async def lifespan(_: FastAPI):
     finally:
         export_worker.cancel()
         await asyncio.gather(export_worker, return_exceptions=True)
+        await close_ballot_cache()
         await engine.dispose()
 
 

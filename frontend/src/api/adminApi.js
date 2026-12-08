@@ -116,6 +116,14 @@ export const adminApi = {
     return apiRequest(`/admin/dashboard/voters/thokuthi-gender?election_id=${encodeURIComponent(electionId)}`)
   },
 
+  getVoterActivity(electionId) {
+    return apiRequest(`/admin/dashboard/voters/activity?election_id=${encodeURIComponent(electionId)}`)
+  },
+
+  getVoterDashboardOverview(electionId) {
+    return apiRequest(`/admin/dashboard/voters/overview?election_id=${encodeURIComponent(electionId)}`)
+  },
+
   getTurnoutReport(electionId) {
     return apiRequest(`/admin/reports/turnout?election_id=${encodeURIComponent(electionId)}`)
   },

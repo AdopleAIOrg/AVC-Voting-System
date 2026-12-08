@@ -110,6 +110,21 @@ async def initialize_database() -> None:
             ON idempotency_keys (election_id, voter_id)
             """
         ))
+        await connection.execute(text(
+            """
+            CREATE INDEX IF NOT EXISTS ix_voters_election_entered_at
+            ON voters (election_id, entered_at)
+            """
+        ))
+        await connection.execute(text(
+            """
+            CREATE INDEX IF NOT EXISTS ix_voters_election_voted_at
+            ON voters (election_id, voted_at)
+            """
+        ))
+        await connection.execute(text(
+            "ALTER TABLE voting_systems ADD COLUMN IF NOT EXISTS assignment_token TEXT"
+        ))
         # Do not delete or flush application data during startup. Existing
         # legacy idempotency rows must be migrated or cleared explicitly by
         # an operator before these columns can become mandatory.

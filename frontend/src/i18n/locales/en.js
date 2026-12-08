@@ -64,6 +64,7 @@ export default {
   },
   entry: {
     title: 'Entry desk',
+    voterNumber: 'Voter no. {{number}}',
     description: 'Find a voter and record their arrival at the venue.',
     checkInTitle: 'Check in a voter',
     checkInDescription: 'Search by the serial number on the voter register, then confirm entry.',

@@ -49,6 +49,7 @@ python-dotenv==1.2.4
 python-multipart==0.0.33
 PyYAML==6.0.3
 PyJWT==2.15.1
+redis==6.4.0
 Pillow==13.0.0
 requests==2.34.2
 rich==15.0.0

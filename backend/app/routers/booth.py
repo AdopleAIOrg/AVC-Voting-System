@@ -2,16 +2,19 @@
 
 import hashlib
 import json
+import logging
+import secrets
+import asyncio
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
-from app.db.connection import get_db_session
+from app.db.connection import SessionFactory, get_db_session
 from app.db.models import (
     AuditLogRecord,
     BallotRecord,
@@ -25,10 +28,16 @@ from app.db.models import (
     VoterStatus,
     VotingSystemRecord,
 )
+from app.services.booth_events import register as register_booth_socket
+from app.services.booth_events import unregister as unregister_booth_socket
+from app.services.booth_events import publish as publish_booth_event
+from app.services.monitor_events import publish as publish_monitor_event
+from app.services.ballot_cache import get_ballot_config, set_ballot_config
 
 
 router = APIRouter(prefix="/booth", tags=["voting terminal"])
 BALLOT_ENDPOINT = "POST:/booth/ballot"
+logger = logging.getLogger(__name__)
 
 
 class PositionSelection(BaseModel):
@@ -42,6 +51,7 @@ class BallotSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     idempotency_key: UUID
+    assignment_token: str = Field(min_length=32, max_length=200)
     selections: list[PositionSelection] = Field(min_length=7, max_length=7)
 
 
@@ -82,7 +92,16 @@ async def _system_from_token(
             detail={"code": "DEVICE_TOKEN_REQUIRED", "message": "Voting system token is required"},
             headers={"WWW-Authenticate": "Bearer"},
         )
-    token_hash = hashlib.sha256(raw_token.strip().encode("utf-8")).hexdigest()
+    return await _system_from_raw_token(raw_token.strip(), session, lock=lock)
+
+
+async def _system_from_raw_token(
+    raw_token: str,
+    session: AsyncSession,
+    *,
+    lock: bool = False,
+) -> VotingSystemRecord:
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     query = select(VotingSystemRecord).where(VotingSystemRecord.token_hash == token_hash)
     if lock:
         query = query.with_for_update()
@@ -101,10 +120,100 @@ async def _system_from_token(
     return system
 
 
+@router.websocket("/ws")
+async def booth_websocket(websocket: WebSocket) -> None:
+    """Notify a terminal about assignment changes; HTTP remains authoritative."""
+    connection_id = secrets.token_hex(6)
+    client = websocket.client
+    client_identity = f"{client.host}:{client.port}" if client else "unknown"
+    await websocket.accept()
+    logger.info(
+        "Booth WebSocket accepted: connection_id=%s client=%s",
+        connection_id,
+        client_identity,
+    )
+    system_id: int | None = None
+    session: AsyncSession | None = None
+    heartbeat_task: asyncio.Task[None] | None = None
+    try:
+        try:
+            auth_message = await asyncio.wait_for(websocket.receive_json(), timeout=10)
+        except (asyncio.TimeoutError, ValueError, TypeError):
+            await websocket.close(code=1008, reason="Authentication required")
+            return
+        if auth_message.get("type") != "AUTHENTICATE" or not isinstance(auth_message.get("device_token"), str):
+            await websocket.close(code=1008, reason="Invalid authentication message")
+            return
+
+        session = SessionFactory()
+        try:
+            system = await _system_from_raw_token(auth_message["device_token"].strip(), session)
+        except HTTPException:
+            await websocket.close(code=1008, reason="Invalid device token")
+            return
+        if system.status == SystemStatus.OFFLINE:
+            await websocket.close(code=1008, reason="Voting system is offline")
+            return
+        system_id = system.id
+        logger.info(
+            "Booth WebSocket authenticated: connection_id=%s system_id=%s system_no=%s desk_id=%s client=%s",
+            connection_id,
+            system.id,
+            system.system_no,
+            system.monitor_desk_id,
+            client_identity,
+        )
+        await register_booth_socket(system_id, websocket)
+        await websocket.send_json({"type": "CONNECTED", "system_id": system_id})
+
+        async def heartbeat() -> None:
+            try:
+                while True:
+                    await asyncio.sleep(25)
+                    await websocket.send_json({"type": "PING"})
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.info("Booth WebSocket heartbeat ended for system %s", system_id)
+
+        heartbeat_task = asyncio.create_task(heartbeat())
+        while True:
+            message = await asyncio.wait_for(websocket.receive_json(), timeout=60)
+            if message.get("type") == "PONG":
+                system.last_seen_at = datetime.now(timezone.utc)
+                await session.commit()
+    except (WebSocketDisconnect, asyncio.TimeoutError):
+        return
+    except Exception:
+        logger.exception("Booth WebSocket failed")
+        try:
+            await websocket.close(code=1011, reason="Internal server error")
+        except Exception:
+            pass
+    finally:
+        if heartbeat_task is not None:
+            heartbeat_task.cancel()
+            await asyncio.gather(heartbeat_task, return_exceptions=True)
+        if system_id is not None:
+            await unregister_booth_socket(system_id, websocket)
+            logger.info(
+                "Booth WebSocket closed: connection_id=%s system_id=%s client=%s",
+                connection_id,
+                system_id,
+                client_identity,
+            )
+        if session is not None:
+            await session.close()
+
+
 async def _ballot_setup(
     session: AsyncSession,
     election: ElectionRecord,
 ) -> list[dict[str, object]]:
+    cached = await get_ballot_config(election.id)
+    if cached is not None:
+        return cached
+
     positions = list(await session.scalars(
         select(PositionRecord)
         .where(PositionRecord.election_id == election.id)
@@ -153,6 +262,7 @@ async def _ballot_setup(
                 for candidate in candidates
             ],
         })
+    await set_ballot_config(election.id, result)
     return result
 
 
@@ -180,10 +290,16 @@ async def get_terminal_session(
         await session.commit()
         return {"state": "LOCKED", "reason": "VOTER_NOT_ASSIGNED"}
 
+    # Backfill the token for an occupied assignment created before this
+    # protection was added.  It is still invalidated by reset/submission.
+    if not system.assignment_token:
+        system.assignment_token = secrets.token_urlsafe(32)
+
     positions = await _ballot_setup(session, election)
     await session.commit()
     return {
         "state": "BALLOT",
+        "assignment_token": system.assignment_token,
         "election": {"id": election.id, "name": election.name, "ballot_total": election.ballot_total},
         "voter": {
             "id": voter.id,
@@ -205,6 +321,19 @@ async def submit_terminal_ballot(
 ) -> dict[str, object]:
     """Validate and commit one immutable ballot for the voter assigned to this terminal."""
     system = await _system_from_token(authorization, session, lock=True)
+    if (
+        system.status != SystemStatus.OCCUPIED
+        or system.current_voter_id is None
+        or not system.assignment_token
+        or payload.assignment_token != system.assignment_token
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "STALE_ASSIGNMENT",
+                "message": "This ballot belongs to an earlier terminal assignment. Reload the current voter.",
+            },
+        )
     key = str(payload.idempotency_key)
     previous = await session.get(IdempotencyKeyRecord, (BALLOT_ENDPOINT, key))
     if previous is not None:
@@ -345,6 +474,7 @@ async def submit_terminal_ballot(
     voter.voted_at = datetime.now(timezone.utc)
     system.status = SystemStatus.FREE
     system.current_voter_id = None
+    system.assignment_token = None
     session.add(AuditLogRecord(
         system_id=system.id,
         action="BALLOT_SUBMITTED",
@@ -362,4 +492,9 @@ async def submit_terminal_ballot(
     except Exception:
         await session.rollback()
         raise
+    await publish_booth_event(system.id, {
+        "type": "BALLOT_SUBMITTED",
+        "system_id": system.id,
+    })
+    await publish_monitor_event({"type": "BOARD_CHANGED", "reason": "BALLOT_SUBMITTED"})
     return response

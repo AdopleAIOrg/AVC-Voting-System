@@ -2,13 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { isAccessTokenExpiringSoon, refreshAccessToken } from '../../api/apiClient.js'
 import { monitorApi } from '../../api/monitorApi.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
+import { useAuthStore } from '../../stores/authStore.js'
 import { formatIstTime } from '../../utils/dateTime.js'
 
-const BOARD_POLL_INTERVAL = 5_000
-const BOARD_POLL_JITTER = 2_000
+const BOARD_RECOVERY_INTERVAL = 15_000
+const BOARD_RECOVERY_JITTER = 3_000
+const MONITOR_WS_MAX_ATTEMPTS = 5
+const MONITOR_WS_BACKOFF_BASE = 1_000
 const HEARTBEAT_STALE_MS = 10 * 60 * 1_000
 
 function getSystemState(system) {
@@ -172,16 +176,103 @@ function VotingSystemSelect({ systems, value, onChange, t }) {
 export default function MonitorHome() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const accessToken = useAuthStore((state) => state.accessToken)
   const [lookupSerial, setLookupSerial] = useState('')
   const [selectedVoter, setSelectedVoter] = useState(null)
   const [selectedSystemId, setSelectedSystemId] = useState('')
   const [notice, setNotice] = useState('')
+  const [monitorSocketConnected, setMonitorSocketConnected] = useState(false)
+  const [monitorSocketAuthFailed, setMonitorSocketAuthFailed] = useState(false)
+  const monitorSocketConnectedRef = useRef(false)
+  const boardRefreshTimerRef = useRef(null)
+
+  const scheduleBoardRefresh = () => {
+    if (boardRefreshTimerRef.current) return
+    boardRefreshTimerRef.current = window.setTimeout(() => {
+      boardRefreshTimerRef.current = null
+      queryClient.invalidateQueries({ queryKey: ['monitor', 'board'] })
+    }, 100)
+  }
+
   const boardQuery = useQuery({
     queryKey: ['monitor', 'board'],
     queryFn: monitorApi.getBoard,
-    refetchInterval: () => BOARD_POLL_INTERVAL + Math.floor(Math.random() * BOARD_POLL_JITTER),
+    refetchInterval: monitorSocketConnected || monitorSocketAuthFailed
+      ? false
+      : BOARD_RECOVERY_INTERVAL + Math.floor(Math.random() * BOARD_RECOVERY_JITTER),
   })
   const lookupMutation = useMutation({ mutationFn: monitorApi.findVoter })
+
+  useEffect(() => {
+    if (!accessToken) return undefined
+    let stopped = false
+    let attemptCount = 0
+    let retryTimerId
+    let socket
+
+    const retryDelay = (attempt) => (
+      MONITOR_WS_BACKOFF_BASE * (2 ** Math.max(0, attempt - 1))
+      + Math.floor(Math.random() * MONITOR_WS_BACKOFF_BASE)
+    )
+
+    const connect = async () => {
+      if (stopped) return
+      attemptCount += 1
+      let currentToken = accessToken
+      if (isAccessTokenExpiringSoon(currentToken)) {
+        try {
+          currentToken = await refreshAccessToken()
+        } catch {
+          if (!stopped) {
+            setMonitorSocketConnected(false)
+            setMonitorSocketAuthFailed(true)
+          }
+          return
+        }
+      }
+      if (stopped) return
+      socket = monitorApi.connectWebSocket(
+        currentToken,
+        (message) => {
+          if (message.type === 'BOARD_CHANGED') {
+            scheduleBoardRefresh()
+          }
+        },
+        (state) => {
+          if (state === 'OPEN') return
+          if (state === 'AUTHENTICATED') {
+            attemptCount = 0
+            setMonitorSocketAuthFailed(false)
+            monitorSocketConnectedRef.current = true
+            setMonitorSocketConnected(true)
+            return
+          }
+          monitorSocketConnectedRef.current = false
+          setMonitorSocketConnected(false)
+          if (state === 'AUTH_ERROR') {
+            setMonitorSocketAuthFailed(true)
+            return
+          }
+          if (!stopped && !retryTimerId && attemptCount < MONITOR_WS_MAX_ATTEMPTS) {
+            retryTimerId = window.setTimeout(() => {
+              retryTimerId = undefined
+              connect()
+            }, retryDelay(attemptCount))
+          }
+        },
+      )
+    }
+
+    setMonitorSocketAuthFailed(false)
+    connect()
+    return () => {
+      stopped = true
+      monitorSocketConnectedRef.current = false
+      setMonitorSocketConnected(false)
+      if (retryTimerId) window.clearTimeout(retryTimerId)
+      socket?.close()
+    }
+  }, [accessToken, queryClient])
 
   const assignMutation = useMutation({
     mutationFn: monitorApi.assignVoter,
@@ -194,18 +285,22 @@ export default function MonitorHome() {
       }))
       setSelectedVoter(null)
       setSelectedSystemId('')
-      queryClient.invalidateQueries({ queryKey: ['monitor'] })
+      if (!monitorSocketConnectedRef.current) scheduleBoardRefresh()
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: ['monitor'] }),
+    onError: scheduleBoardRefresh,
   })
   const resetMutation = useMutation({
     mutationFn: monitorApi.resetSystem,
     onSuccess: () => {
       setNotice(t('monitor.resetSuccess'))
-      queryClient.invalidateQueries({ queryKey: ['monitor'] })
+      if (!monitorSocketConnectedRef.current) scheduleBoardRefresh()
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: ['monitor'] }),
+    onError: scheduleBoardRefresh,
   })
+
+  useEffect(() => () => {
+    if (boardRefreshTimerRef.current) window.clearTimeout(boardRefreshTimerRef.current)
+  }, [])
 
   const booths = boardQuery.data?.booths ?? []
   const availableSystems = useMemo(
