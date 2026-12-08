@@ -315,6 +315,8 @@ class VotingSystemRecord(Base):
     system_no: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     name: Mapped[str | None] = mapped_column(Text, nullable=True)
     token_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    # Random opaque value issued for one voter-to-terminal assignment.
+    assignment_token: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[SystemStatus] = mapped_column(
         system_status_type,
         nullable=False,
@@ -627,6 +629,8 @@ Index(
     postgresql_using="gin",
 )
 Index("ix_voters_status", VoterRecord.election_id, VoterRecord.status)
+Index("ix_voters_election_entered_at", VoterRecord.election_id, VoterRecord.entered_at)
+Index("ix_voters_election_voted_at", VoterRecord.election_id, VoterRecord.voted_at)
 Index("ix_positions_election", PositionRecord.election_id)
 Index(
     "ix_candidates_pos",

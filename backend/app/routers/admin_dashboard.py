@@ -1,16 +1,25 @@
 """Administrator-only election voter dashboard endpoints."""
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth_dependencies import require_admin
 from app.db.connection import get_db_session
 from app.db.models import ElectionRecord, StaffUserRecord
 from app.db.views import ThokuthiGenderCountView, VoterSummaryView
+from app.services.reporting import (
+    ReportUnavailableError,
+    get_dashboard_overview,
+    get_hourly_activity_report,
+)
 
 
 router = APIRouter(prefix="/admin/dashboard/voters", tags=["admin dashboard"])
+logger = logging.getLogger(__name__)
 
 
 async def _require_election(election_id: int, session: AsyncSession) -> None:
@@ -73,3 +82,75 @@ async def get_thokuthi_gender_counts(
             for row in rows
         ],
     }
+
+
+@router.get("/activity")
+async def get_voter_activity(
+    election_id: int = Query(gt=0),
+    _: StaffUserRecord = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    """Return entered and voted counts in one-hour buckets for an election."""
+    try:
+        election = await session.get(ElectionRecord, election_id)
+        if election is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "ELECTION_NOT_FOUND", "message": "Selected election was not found"},
+            )
+        return {"election_id": election_id, **await get_hourly_activity_report(session, election)}
+    except ReportUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "DASHBOARD_ACTIVITY_NOT_READY", "message": str(exc)},
+        ) from exc
+    except HTTPException:
+        raise
+    except SQLAlchemyError as exc:
+        logger.exception("Could not load voter activity for election %s", election_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "DASHBOARD_ACTIVITY_UNAVAILABLE", "message": "Hourly voter activity is temporarily unavailable"},
+        ) from exc
+    except Exception as exc:
+        logger.exception("Unexpected error while loading voter activity for election %s", election_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"code": "DASHBOARD_ACTIVITY_FAILED", "message": "Could not calculate hourly voter activity"},
+        ) from exc
+
+
+@router.get("/overview")
+async def get_voter_dashboard_overview(
+    election_id: int = Query(gt=0),
+    _: StaffUserRecord = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    """Return all data required by the admin voter dashboard in one request."""
+    try:
+        election = await session.get(ElectionRecord, election_id)
+        if election is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "ELECTION_NOT_FOUND", "message": "Selected election was not found"},
+            )
+        return await get_dashboard_overview(session, election)
+    except HTTPException:
+        raise
+    except ReportUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "DASHBOARD_NOT_READY", "message": str(exc)},
+        ) from exc
+    except SQLAlchemyError as exc:
+        logger.exception("Could not load dashboard overview for election %s", election_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "DASHBOARD_UNAVAILABLE", "message": "Dashboard data is temporarily unavailable"},
+        ) from exc
+    except Exception as exc:
+        logger.exception("Unexpected error while loading dashboard overview for election %s", election_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"code": "DASHBOARD_FAILED", "message": "Could not load dashboard data"},
+        ) from exc

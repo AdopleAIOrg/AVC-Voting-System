@@ -65,7 +65,10 @@ async def turnout_report(
 ) -> dict[str, object]:
     """Return current turnout totals and hourly entry/vote activity."""
     election = await _get_election(election_id, session)
-    return await get_turnout_report(session, election)
+    try:
+        return await get_turnout_report(session, election)
+    except ReportUnavailableError as exc:
+        raise _not_ready_error(str(exc)) from exc
 
 
 @router.get("/reconciliation")

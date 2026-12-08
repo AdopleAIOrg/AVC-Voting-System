@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
@@ -10,7 +10,6 @@ import totalIcon from './assets/dashboard/metric-total.svg'
 import enteredIcon from './assets/dashboard/metric-entered.svg'
 import votedIcon from './assets/dashboard/metric-voted.svg'
 import notEnteredIcon from './assets/dashboard/metric-not-entered.svg'
-import activityLines from './assets/dashboard/activity-lines.svg'
 import settingsIcon from './assets/dashboard/settings.svg'
 import arrowIcon from './assets/dashboard/arrow.svg'
 import statusDot from './assets/dashboard/status-dot.svg'
@@ -39,22 +38,39 @@ export default function VoterDashboard() {
   const [selectedElectionId, setSelectedElectionId] = useAdminElectionSelection(electionsQuery)
   const elections = electionsQuery.data ?? []
   const selectedElection = elections.find((item) => String(item.id) === selectedElectionId)
+  const [turnoutExportJobId, setTurnoutExportJobId] = useState('')
+  const [turnoutExportError, setTurnoutExportError] = useState('')
 
-  const summaryQuery = useQuery({
-    queryKey: ['admin', 'dashboard', 'voter-summary', selectedElectionId],
-    queryFn: () => adminApi.getVoterDashboardSummary(selectedElectionId),
+  const overviewQuery = useQuery({
+    queryKey: ['admin', 'dashboard', 'overview', selectedElectionId],
+    queryFn: () => adminApi.getVoterDashboardOverview(selectedElectionId),
     enabled: Boolean(selectedElectionId),
-    refetchInterval: 10_000,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   })
-  const thokuthiGenderQuery = useQuery({
-    queryKey: ['admin', 'dashboard', 'thokuthi-gender', selectedElectionId],
-    queryFn: () => adminApi.getThokuthiGenderCounts(selectedElectionId),
-    enabled: Boolean(selectedElectionId),
-    refetchInterval: 10_000,
+  useEffect(() => {
+    setTurnoutExportJobId('')
+    setTurnoutExportError('')
+  }, [selectedElectionId])
+
+  const turnoutExportMutation = useMutation({
+    mutationFn: adminApi.requestReportExport,
+    onSuccess: (job) => {
+      setTurnoutExportError('')
+      setTurnoutExportJobId(job.id)
+    },
+  })
+  const turnoutExportJobQuery = useQuery({
+    queryKey: ['admin', 'dashboard', 'turnout-export', turnoutExportJobId],
+    queryFn: () => adminApi.getReportExport(turnoutExportJobId),
+    enabled: Boolean(turnoutExportJobId),
+    refetchInterval: (query) => ['QUEUED', 'RUNNING'].includes(query.state.data?.status) ? 1_500 : false,
   })
 
   const { genderColumns, thokuthiRows } = useMemo(() => {
-    const items = thokuthiGenderQuery.data?.items ?? []
+    const items = overviewQuery.data?.thokuthi_gender?.items ?? []
     const codes = [...new Set(items.map((item) => item.gender).filter(Boolean))]
     const columns = [...new Set(['M', 'F', ...codes.filter((code) => code !== 'M' && code !== 'F')])]
     const groups = new Map()
@@ -76,12 +92,64 @@ export default function VoterDashboard() {
         return left.thokuthi.localeCompare(right.thokuthi)
       })
     return { genderColumns: columns, thokuthiRows: rows }
-  }, [thokuthiGenderQuery.data])
+  }, [overviewQuery.data])
 
-  const summary = summaryQuery.data
-  const turnout = summary?.total_voters
-    ? (Number(summary.voted_voters ?? 0) / Number(summary.total_voters)) * 100
-    : 0
+  const summary = overviewQuery.data?.summary
+  const reconciliation = overviewQuery.data?.reconciliation
+  const turnout = Number(overviewQuery.data?.turnout?.percentage ?? 0)
+  const reconciliationState = reconciliation?.ready_to_publish
+    ? 'PASS'
+    : reconciliation?.is_closed
+      ? 'CHECK REQUIRED'
+      : 'IN PROGRESS'
+  const activityChart = useMemo(() => {
+    const items = overviewQuery.data?.activity?.items ?? []
+    const maximum = Math.max(1, ...items.flatMap((item) => [Number(item.entered ?? 0), Number(item.voted ?? 0)]))
+    const width = 700
+    const height = 150
+    const left = 42
+    const right = 690
+    const top = 10
+    const bottom = 130
+    const xStep = items.length > 1 ? (right - left) / (items.length - 1) : 0
+    const point = (value, index) => `${left + (index * xStep)},${bottom - ((Number(value ?? 0) / maximum) * (bottom - top))}`
+    return {
+      items,
+      maximum,
+      enteredPoints: items.map((item, index) => point(item.entered, index)).join(' '),
+      votedPoints: items.map((item, index) => point(item.voted, index)).join(' '),
+      width,
+      height,
+    }
+  }, [overviewQuery.data])
+
+  function requestTurnoutExport(exportFormat) {
+    if (!selectedElectionId || turnoutExportMutation.isPending) return
+    setTurnoutExportError('')
+    turnoutExportMutation.mutate({
+      election_id: Number(selectedElectionId),
+      report_type: 'TURNOUT',
+      export_format: exportFormat,
+    })
+  }
+
+  async function downloadTurnoutExport() {
+    if (!turnoutExportJobQuery.data?.id) return
+    try {
+      const file = await adminApi.downloadReportExport(turnoutExportJobQuery.data.id)
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      const extension = turnoutExportJobQuery.data.export_format === 'PDF' ? 'pdf' : 'xlsx'
+      link.href = url
+      link.download = `election-${selectedElectionId}-turnout.${extension}`
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    } catch (error) {
+      setTurnoutExportError(error.message)
+    }
+  }
 
   return (
     <section className="election-dashboard" aria-labelledby="voter-dashboard-title">
@@ -127,8 +195,8 @@ export default function VoterDashboard() {
 
       {selectedElectionId ? (
         <>
-          {summaryQuery.isPending ? <p role="status">Loading voter totals…</p> : null}
-          {summaryQuery.isError ? <p className="form-error" role="alert">{summaryQuery.error.message}</p> : null}
+          {overviewQuery.isPending ? <p role="status">Loading dashboard data…</p> : null}
+          {overviewQuery.isError ? <p className="form-error" role="alert">{overviewQuery.error.message}</p> : null}
           {summary ? (
             <div className="election-dashboard-metrics">
               {summaryCards.map((card) => (
@@ -147,9 +215,8 @@ export default function VoterDashboard() {
           <div className="election-dashboard-details">
           <section className="election-dashboard-card">
             <h2>Thokuthi by Gender</h2>
-            {thokuthiGenderQuery.isPending ? <p role="status">Loading Thokuthi counts…</p> : null}
-            {thokuthiGenderQuery.isError ? <p className="form-error" role="alert">{thokuthiGenderQuery.error.message}</p> : null}
-            {!thokuthiGenderQuery.isPending && !thokuthiGenderQuery.isError ? (
+            {overviewQuery.isPending ? <p role="status">Loading Thokuthi counts…</p> : null}
+            {!overviewQuery.isPending && !overviewQuery.isError ? (
               thokuthiRows.length ? (
                 <div className="election-dashboard-table-wrap">
                   <table className="election-dashboard-table">
@@ -178,15 +245,62 @@ export default function VoterDashboard() {
           </section>
           <section className="election-dashboard-card election-dashboard-activity">
             <div className="election-dashboard-card-heading">
-              <h2>Voter Activity (Last 7 Days)</h2>
-              <div className="election-dashboard-legend"><span><img src={enteredDot} alt="" /> Entered</span><span><img src={votedDot} alt="" /> Voted</span></div>
+              <h2>Voter Activity (Hourly)</h2>
+              <div className="election-dashboard-activity-actions">
+                <div className="election-dashboard-legend"><span><img src={enteredDot} alt="" /> Entered</span><span><img src={votedDot} alt="" /> Voted</span></div>
+                <button className="button button-secondary election-dashboard-export-button" disabled={!selectedElectionId || turnoutExportMutation.isPending} onClick={() => requestTurnoutExport('PDF')} type="button">PDF</button>
+                <button className="button button-secondary election-dashboard-export-button" disabled={!selectedElectionId || turnoutExportMutation.isPending} onClick={() => requestTurnoutExport('XLSX')} type="button">Excel</button>
+              </div>
             </div>
-            <div className="election-dashboard-chart" aria-label="Design preview of voter activity chart">
-              <div className="election-dashboard-chart-grid"><span>20</span><span>15</span><span>10</span><span>5</span><span>0</span></div>
-              <img src={activityLines} alt="" />
-              <div className="election-dashboard-chart-days"><span>Day 1</span><span>Day 2</span><span>Day 3</span><span>Day 4</span><span>Day 5</span><span>Day 6</span><span>Day 7</span></div>
+            {turnoutExportMutation.isError || turnoutExportError ? <p className="form-error" role="alert">{turnoutExportError || turnoutExportMutation.error.message}</p> : null}
+            {turnoutExportJobQuery.data ? (
+              <div className="election-dashboard-export-status" role="status" aria-live="polite">
+                <span>{turnoutExportJobQuery.data.status === 'READY' ? 'Turnout export is ready.' : turnoutExportJobQuery.data.status === 'FAILED' ? turnoutExportJobQuery.data.error_message : 'Preparing turnout export…'}</span>
+                {turnoutExportJobQuery.data.status === 'READY' ? <button className="button button-secondary election-dashboard-export-button" onClick={downloadTurnoutExport} type="button">Download</button> : null}
+              </div>
+            ) : null}
+            {overviewQuery.isPending ? <p role="status">Loading hourly activity…</p> : null}
+            {!overviewQuery.isPending && !overviewQuery.isError ? (
+              <div className="election-dashboard-chart" aria-label="Hourly voter activity chart">
+                <div className="election-dashboard-chart-grid"><span>{activityChart.maximum}</span><span>{Math.round(activityChart.maximum * 0.75)}</span><span>{Math.round(activityChart.maximum * 0.5)}</span><span>{Math.round(activityChart.maximum * 0.25)}</span><span>0</span></div>
+                <svg aria-hidden="true" className="election-dashboard-chart-svg" preserveAspectRatio="none" viewBox={`0 0 ${activityChart.width} ${activityChart.height}`}>
+                  <polyline fill="rgba(35, 78, 255, 0.12)" points={`${activityChart.enteredPoints} ${activityChart.enteredPoints ? ` ${activityChart.width - 10},${activityChart.height} 42,${activityChart.height}` : ''}`} stroke="none" />
+                  <polyline fill="none" points={activityChart.enteredPoints} stroke="#174bff" strokeWidth="2.5" />
+                  <polyline fill="none" points={activityChart.votedPoints} stroke="#008c35" strokeWidth="2" />
+                  {activityChart.items.map((item, index) => {
+                    const x = activityChart.items.length > 1 ? 42 + ((index * (690 - 42)) / (activityChart.items.length - 1)) : 42
+                    return <g key={item.start_time}><circle cx={x} cy={130 - ((Number(item.entered ?? 0) / activityChart.maximum) * 120)} fill="#fff" r="3.5" stroke="#174bff" strokeWidth="2" /><circle cx={x} cy={130 - ((Number(item.voted ?? 0) / activityChart.maximum) * 120)} fill="#fff" r="3.5" stroke="#008c35" strokeWidth="2" /></g>
+                  })}
+                </svg>
+                <div className="election-dashboard-chart-days">{activityChart.items.map((item) => <span key={item.start_time}>{item.label}</span>)}</div>
+              </div>
+            ) : null}
+            {!overviewQuery.isPending && !overviewQuery.isError && !activityChart.items.length ? (
+              <p className="election-dashboard-preview-note">No election activity window is available.</p>
+            ) : null}
+          </section>
+          <section className="election-dashboard-card election-dashboard-reconciliation">
+            <div className="election-dashboard-card-heading">
+              <h2>Reconciliation</h2>
+              <span className={`election-dashboard-reconciliation-status ${reconciliation?.ready_to_publish ? 'is-passed' : reconciliation?.is_closed ? 'is-failed' : 'is-progress'}`}>
+                {reconciliationState}
+              </span>
             </div>
-            <p className="election-dashboard-preview-note">Sample chart · activity data unavailable</p>
+            {overviewQuery.isPending ? <p role="status">Loading reconciliation…</p> : null}
+            {!overviewQuery.isPending && !overviewQuery.isError && reconciliation ? (
+              <>
+                <div className="election-dashboard-reconciliation-summary">
+                  <span>Voted voters <strong>{reconciliation.voted_voters.toLocaleString()}</strong></span>
+                  <span>Valid ballots <strong>{reconciliation.valid_ballots.toLocaleString()}</strong></span>
+                  <span>Submitted votes <strong>{reconciliation.submitted_votes.toLocaleString()}</strong></span>
+                  <span>Expected votes <strong>{reconciliation.expected_votes.toLocaleString()}</strong></span>
+                </div>
+                <div className="election-dashboard-reconciliation-checks">
+                  <span className={reconciliation.checks.voted_voters_match_valid_ballots ? 'is-passed' : 'is-failed'}>{reconciliation.checks.voted_voters_match_valid_ballots ? '✓' : '✕'} Voted voters match valid ballots</span>
+                  <span className={reconciliation.checks.vote_rows_match_ballot_total ? 'is-passed' : 'is-failed'}>{reconciliation.checks.vote_rows_match_ballot_total ? '✓' : '✕'} Submitted votes match expected total</span>
+                </div>
+              </>
+            ) : null}
           </section>
           </div>
         </>

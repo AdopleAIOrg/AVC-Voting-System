@@ -24,6 +24,7 @@ from app.schemas.admin import (
     ElectionSetupResponse,
     ElectionWriteRequest,
 )
+from app.services.ballot_cache import invalidate_ballot_config
 
 
 router = APIRouter(prefix="/admin", tags=["admin elections"])
@@ -102,6 +103,17 @@ async def _election_readiness(
     ) or 0
 
     max_choices = sum(position.max_choices for position in positions)
+    candidate_requirements = [
+        {
+            "position_id": position.id,
+            "position_name_ta": position.name_ta,
+            "position_name_en": position.name_en,
+            "required": position.max_choices,
+            "actual": candidate_counts.get(position.id, 0),
+            "ready": candidate_counts.get(position.id, 0) >= position.max_choices,
+        }
+        for position in sorted(positions, key=lambda item: (item.display_order, item.id))
+    ]
     checks = {
         "positions": {"ready": len(positions) == 7, "actual": len(positions), "expected": 7},
         "ballot_total": {
@@ -110,9 +122,10 @@ async def _election_readiness(
             "expected": election.ballot_total,
         },
         "candidates": {
-            "ready": bool(positions) and all(candidate_counts.get(position.id, 0) > 0 for position in positions),
+            "ready": bool(positions) and all(item["ready"] for item in candidate_requirements),
             "actual": sum(candidate_counts.values()),
-            "expected": "At least one active candidate per position",
+            "expected": "Each position must have at least its maximum choice count of active candidates",
+            "positions": candidate_requirements,
         },
         "voters": {"ready": voter_count > 0, "actual": voter_count, "expected": "At least one voter"},
         "entry_officers": {
@@ -335,6 +348,7 @@ async def open_election(
         details={"name": election.name, "ballot_total": election.ballot_total},
     ))
     await session.commit()
+    await invalidate_ballot_config(election.id)
     await session.refresh(election)
     return election
 
@@ -373,5 +387,6 @@ async def close_election(
         details={"name": election.name},
     ))
     await session.commit()
+    await invalidate_ballot_config(election.id)
     await session.refresh(election)
     return election

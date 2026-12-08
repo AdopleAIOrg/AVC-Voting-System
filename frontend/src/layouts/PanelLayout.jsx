@@ -8,6 +8,7 @@ import { adminApi } from '../api/adminApi.js'
 import { monitorApi } from '../api/monitorApi.js'
 import LanguageToggle from '../components/ui/LanguageToggle.jsx'
 import { getRoleLabel } from '../app/roles.js'
+import { queryClient } from '../app/queryClient.js'
 import { useAuthStore } from '../stores/authStore.js'
 import { useUiStore } from '../stores/uiStore.js'
 import { useElectionSelectionStore } from '../stores/electionSelectionStore.js'
@@ -131,6 +132,9 @@ export default function PanelLayout() {
     } catch {
       // Clear the local session even if the API is unavailable.
     } finally {
+      // Remove all cached staff responses before another officer can use this
+      // shared computer. This includes queries that are not visible now.
+      queryClient.clear()
       clearSession()
       useElectionSelectionStore.getState().clearSelectedElection()
       closeNavigation()

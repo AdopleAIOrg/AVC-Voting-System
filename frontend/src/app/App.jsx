@@ -1,10 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 
 import { authApi } from '../api/authApi.js'
+import { refreshAccessToken } from '../api/apiClient.js'
 import { useAuthStore } from '../stores/authStore.js'
 import { getHomePath } from './roles.js'
+import { queryClient } from './queryClient.js'
 
 const LoginPage = lazy(() => import('../features/auth/LoginPage.jsx'))
 const PanelLayout = lazy(() => import('../layouts/PanelLayout.jsx'))
@@ -16,19 +18,7 @@ const AuditorHome = lazy(() => import('../features/auditor/AuditorHome.jsx'))
 const AuditorLookups = lazy(() => import('../features/auditor/AuditorLookups.jsx'))
 const BoothHome = lazy(() => import('../features/booth/BoothHome.jsx'))
 let sessionBootstrapPromise
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
-      staleTime: 15_000,
-    },
-    mutations: {
-      retry: 0,
-    },
-  },
-})
+const STAFF_REFRESH_INTERVAL_MS = 10 * 60 * 1_000
 
 function RouteLoading() {
   return (
@@ -95,10 +85,18 @@ function AppRoutes() {
 
 export default function App() {
   const isSessionResolved = useAuthStore((state) => state.isSessionResolved)
+  const user = useAuthStore((state) => state.user)
   const setSession = useAuthStore((state) => state.setSession)
   const clearSession = useAuthStore((state) => state.clearSession)
 
   useEffect(() => {
+    // The booth is authenticated with its voting-system device token, not a
+    // staff session cookie. Do not refresh the staff session when the booth
+    // page is loaded or refreshed.
+    if (window.location.pathname.startsWith('/booth')) {
+      clearSession()
+      return undefined
+    }
     if (!sessionBootstrapPromise) {
       const controller = new AbortController()
       const timeoutId = window.setTimeout(() => controller.abort(), 5_000)
@@ -115,6 +113,30 @@ export default function App() {
         .finally(() => window.clearTimeout(timeoutId))
     }
   }, [])
+
+  useEffect(() => {
+    if (!user || window.location.pathname.startsWith('/booth')) return undefined
+    let stopped = false
+
+    const refreshStaffSession = async () => {
+      try {
+        await refreshAccessToken()
+      } catch (error) {
+        if (stopped) return
+        console.warn('Staff session refresh failed', error)
+        clearSession()
+        if (window.location.pathname !== '/login') {
+          window.location.assign('/login')
+        }
+      }
+    }
+
+    const timerId = window.setInterval(refreshStaffSession, STAFF_REFRESH_INTERVAL_MS)
+    return () => {
+      stopped = true
+      window.clearInterval(timerId)
+    }
+  }, [clearSession, user])
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -182,7 +182,7 @@ export default function ElectionSetup() {
   )
   const checkLabels = {
     positions: 'Positions and vote limits are configured',
-    candidates: 'Every position has an active candidate',
+    candidates: 'Every position has enough active candidates',
     voters: 'Voters have been imported',
     entry_officers: 'At least one active entry officer is available',
     systems: 'At least one active voting system is registered',
@@ -308,7 +308,7 @@ export default function ElectionSetup() {
                     <div>
                       <strong>{checkLabels[key] ?? key}</strong>
                       <small>{key === 'positions' ? `${check.actual} / ${check.expected} positions${readinessChecks.ballot_total?.ready ? '' : ' · Vote limits need review'}`
-                          : key === 'candidates' ? `${check.actual} active candidates`
+                              : key === 'candidates' ? `${check.actual} active candidates · ${check.positions?.filter((position) => !position.ready).map((position) => `${position.position_name_en}: ${position.actual}/${position.required}`).join(', ') || 'all positions meet their limits'}`
                             : key === 'voters' ? `${check.actual} voters`
                               : key === 'entry_officers' ? `${check.actual} active entry officers`
                                 : key === 'systems' ? `${check.actual} active systems`

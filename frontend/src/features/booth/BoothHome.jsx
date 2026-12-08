@@ -9,8 +9,10 @@ import BallotHeader from '../../components/ui/BallotHeader.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
 
 const DEVICE_TOKEN_KEY = 'avc-voting-device-token'
-const POLL_INTERVAL_MS = 5000
 const POLL_JITTER_MS = 2000
+const WEBSOCKET_MAX_ATTEMPTS = 5
+const SESSION_RECOVERY_MAX_ATTEMPTS = 5
+const RECOVERY_BACKOFF_BASE_MS = 1000
 const TAMIL_CHOICE_WORDS = ['', 'ஒரு', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐந்து']
 const POSITION_BACKGROUND_COLORS = [
   ['தலைவர்', '#8ACFF8'],
@@ -128,6 +130,8 @@ export default function BoothHome() {
   const [showTokenSetup, setShowTokenSetup] = useState(!readSavedToken())
   const [terminal, setTerminal] = useState(null)
   const [connectionError, setConnectionError] = useState('')
+  const [webSocketConnected, setWebSocketConnected] = useState(false)
+  const pollNowRef = useRef(null)
   const [screenIndex, setScreenIndex] = useState(0)
   const [selections, setSelections] = useState({})
   const [submissionKey, setSubmissionKey] = useState('')
@@ -187,31 +191,152 @@ export default function BoothHome() {
   useEffect(() => {
     if (!deviceToken || thankYou) return undefined
     let stopped = false
-    let timerId
-
-    const nextPollDelay = () => POLL_INTERVAL_MS + Math.floor(Math.random() * POLL_JITTER_MS)
 
     const poll = async () => {
       try {
         const response = await boothApi.getSession(deviceToken)
-        if (stopped) return
+        if (stopped) return false
         setConnectionError('')
-        setTerminal(response.state === 'BALLOT' ? response : null)
-        if (response.state !== 'BALLOT') timerId = window.setTimeout(poll, nextPollDelay())
+        if (response.state === 'BALLOT') {
+          setTerminal((previous) => {
+            if (previous?.assignment_token !== response.assignment_token) {
+              setSelections({})
+              setScreenIndex(0)
+              setSubmissionKey('')
+              setSubmitError('')
+              setLockedPositionIds(new Set())
+              setLimitNotice('')
+              setConfirmingPositionComplete(false)
+            }
+            return response
+          })
+        } else {
+          setTerminal(null)
+          setSelections({})
+          setScreenIndex(0)
+          setSubmissionKey('')
+          setSubmitError('')
+          setLockedPositionIds(new Set())
+          setLimitNotice('')
+          setConfirmingPositionComplete(false)
+        }
+        return true
       } catch (error) {
-        if (stopped) return
+        if (stopped) return false
         setConnectionError(errorMessage(error))
         setTerminal(null)
-        timerId = window.setTimeout(poll, nextPollDelay())
+        if (error.status === 401 || error.code === 'DEVICE_TOKEN_REQUIRED' || error.code === 'INVALID_DEVICE_TOKEN') {
+          setDeviceToken('')
+          setTokenDraft('')
+          setShowTokenSetup(true)
+          return false
+        }
+        return false
       }
     }
 
-    timerId = window.setTimeout(poll, Math.floor(Math.random() * POLL_JITTER_MS))
+    pollNowRef.current = poll
+    const timerId = window.setTimeout(poll, Math.floor(Math.random() * POLL_JITTER_MS))
     return () => {
       stopped = true
+      pollNowRef.current = null
       window.clearTimeout(timerId)
     }
   }, [deviceToken, thankYou])
+
+  useEffect(() => {
+    if (!deviceToken) return undefined
+    let stopped = false
+    let retryTimerId
+    let attemptCount = 0
+    let recoveryRunning = false
+    let socket
+
+    const backoffDelay = (attempt) => (
+      RECOVERY_BACKOFF_BASE_MS * (2 ** Math.max(0, attempt - 1))
+      + Math.floor(Math.random() * RECOVERY_BACKOFF_BASE_MS)
+    )
+
+    const runSessionRecovery = async () => {
+      if (stopped || recoveryRunning) return
+      recoveryRunning = true
+
+      for (let attempt = 1; attempt <= SESSION_RECOVERY_MAX_ATTEMPTS; attempt += 1) {
+        if (stopped) return
+        if (attempt > 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, backoffDelay(attempt)))
+        }
+        const recovered = await pollNowRef.current?.()
+        if (recovered) {
+          recoveryRunning = false
+          attemptCount = 0
+          connect()
+          return
+        }
+      }
+
+      recoveryRunning = false
+      if (!stopped) {
+        setWebSocketConnected(false)
+        setConnectionError('The voting terminal cannot reach the server. Check the network connection.')
+      }
+    }
+
+    const connect = () => {
+      if (stopped || recoveryRunning) return
+      attemptCount += 1
+      socket = boothApi.connectWebSocket(
+        deviceToken,
+        (message) => {
+          if (message.type === 'BALLOT_READY' || message.type === 'ASSIGNMENT_INVALIDATED' || message.type === 'BALLOT_SUBMITTED') {
+            pollNowRef.current?.()
+          }
+        },
+        (state) => {
+          // The transport is open, but the server has not authenticated the
+          // device yet. Wait for the CONNECTED message before marking it
+          // healthy or starting any recovery attempt.
+          if (state === 'OPEN') return
+          if (state === 'AUTHENTICATED') {
+            attemptCount = 0
+            setWebSocketConnected(true)
+            return
+          }
+          setWebSocketConnected(false)
+          if (state === 'AUTH_ERROR') {
+            setDeviceToken('')
+            setTokenDraft('')
+            setShowTokenSetup(true)
+            setConnectionError('This terminal token is invalid. Enter the voting system token again.')
+            return
+          }
+          if (state === 'REPLACED') {
+            setConnectionError('This voting system is already open in another booth window.')
+            return
+          }
+          if (!stopped && !retryTimerId && !recoveryRunning) {
+            if (attemptCount >= WEBSOCKET_MAX_ATTEMPTS) {
+              runSessionRecovery()
+              return
+            }
+            const delay = backoffDelay(attemptCount)
+            retryTimerId = window.setTimeout(() => {
+              retryTimerId = undefined
+              connect()
+            }, delay)
+          }
+        },
+      )
+    }
+
+    connect()
+    return () => {
+      stopped = true
+      setWebSocketConnected(false)
+      if (retryTimerId) window.clearTimeout(retryTimerId)
+      socket?.close()
+    }
+  }, [deviceToken])
 
   useEffect(() => {
     const audio = thankYouAudioRef.current
@@ -313,7 +438,8 @@ export default function BoothHome() {
 
   const submitBallot = async () => {
     if (submitting) return
-    const key = submissionKey || window.crypto.randomUUID()
+    let key = submissionKey || window.crypto.randomUUID()
+    let retriedIdempotencyConflict = false
     const thankYouAudio = thankYouAudioRef.current
     if (thankYouAudio) {
       thankYouAudio.currentTime = 0
@@ -325,10 +451,25 @@ export default function BoothHome() {
     setSubmitting(true)
     setSubmitError('')
     try {
-      await boothApi.submitBallot(deviceToken, {
-        idempotency_key: key,
-        selections: selectionPayload(positions, selections),
-      })
+      while (true) {
+        try {
+          await boothApi.submitBallot(deviceToken, {
+            idempotency_key: key,
+            assignment_token: terminal?.assignment_token,
+            selections: selectionPayload(positions, selections),
+          }, terminal?.election?.ballot_total)
+          break
+        } catch (error) {
+          if (error.code !== 'IDEMPOTENCY_KEY_REUSED' || retriedIdempotencyConflict) {
+            throw error
+          }
+          // This key belongs to another request. A fresh key is safe because
+          // the backend still enforces one ballot per election and voter.
+          retriedIdempotencyConflict = true
+          key = window.crypto.randomUUID()
+          setSubmissionKey(key)
+        }
+      }
       setThankYou(true)
     } catch (error) {
       if (thankYouAudio) {
@@ -337,7 +478,16 @@ export default function BoothHome() {
         thankYouAudio.muted = true
         thankYouAudio.loop = false
       }
-      setSubmitError(errorMessage(error))
+      if (error.code === 'STALE_ASSIGNMENT') {
+        setTerminal(null)
+        setSelections({})
+        setScreenIndex(0)
+        setSubmissionKey('')
+        setLockedPositionIds(new Set())
+        setSubmitError('The voter assignment changed. Please wait for the current voter to load.')
+      } else {
+        setSubmitError(errorMessage(error))
+      }
     } finally {
       setSubmitting(false)
     }

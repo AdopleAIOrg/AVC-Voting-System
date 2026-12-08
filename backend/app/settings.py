@@ -37,6 +37,10 @@ class Settings(BaseSettings):
         default=SecretStr(""),
         validation_alias="DEVICE_TOKEN_SECRET",
     )
+    redis_url: str | None = Field(
+        default=None,
+        validation_alias="REDIS_URL",
+    )
     auth_cookie_secure: bool = Field(
         default=False,
         validation_alias="AUTH_COOKIE_SECURE",

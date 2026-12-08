@@ -15,6 +15,7 @@ from app.db.connection import get_db_session
 from app.db.models import AuditLogRecord, CandidateRecord, ElectionRecord, PositionRecord, StaffUserRecord
 from app.schemas.admin import CandidateResponse, CandidateStatusUpdate
 from app.storage import CANDIDATE_PHOTO_DIR, ensure_media_directories
+from app.services.ballot_cache import invalidate_ballot_config
 
 
 router = APIRouter(prefix="/admin", tags=["admin candidates"])
@@ -168,6 +169,7 @@ async def add_candidate(
         if saved_photo_path is not None:
             await run_in_threadpool(saved_photo_path.unlink, missing_ok=True)
         raise
+    await invalidate_ballot_config(position.election_id)
     return candidate
 
 
@@ -197,6 +199,7 @@ async def update_candidate_status(
         )
     candidate.is_active = payload.is_active
     await session.commit()
+    await invalidate_ballot_config(position.election_id)
     return candidate
 
 
@@ -354,4 +357,5 @@ async def update_candidate(
         raise
     if old_photo_path is not None and old_photo_path != new_photo_path and (new_photo_path or remove_photo):
         await run_in_threadpool(old_photo_path.unlink, missing_ok=True)
+    await invalidate_ballot_config(election.id)
     return candidate

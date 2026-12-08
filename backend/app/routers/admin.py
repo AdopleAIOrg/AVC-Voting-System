@@ -20,6 +20,7 @@ from app.schemas.admin import (
     PositionListResponse,
     PositionResponse,
 )
+from app.services.ballot_cache import invalidate_ballot_config
 
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -125,6 +126,7 @@ async def add_position(
     await session.flush()
     await session.refresh(position)
     await session.commit()
+    await invalidate_ballot_config(election.id)
     return position
 
 
@@ -188,5 +190,6 @@ async def update_position(
         },
     ))
     await session.commit()
+    await invalidate_ballot_config(election.id)
     await session.refresh(position)
     return position

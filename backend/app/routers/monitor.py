@@ -1,13 +1,17 @@
 """Booth officer and supervisor board, queue, assignment, and reset endpoints."""
 
+import asyncio
+import logging
+import secrets
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth_dependencies import require_booth_staff
 from app.db.connection import get_db_session
+from app.db.connection import SessionFactory
 from app.db.models import (
     AuditLogRecord,
     BallotRecord,
@@ -21,9 +25,35 @@ from app.db.models import (
     VotingSystemRecord,
 )
 from app.schemas.systems import BoothAssignmentRequest
+from app.services.booth_events import publish as publish_booth_event
+from app.services.monitor_events import publish as publish_monitor_event
+from app.services.monitor_events import register as register_monitor_socket
+from app.services.monitor_events import unregister as unregister_monitor_socket
+from app.security import decode_access_token
+from app.settings import settings
 
 
 router = APIRouter(prefix="/monitor", tags=["booth operations"])
+logger = logging.getLogger(__name__)
+
+
+async def _monitor_staff_from_token(raw_token: str, session: AsyncSession) -> StaffUserRecord:
+    secret = settings.access_token_secret.get_secret_value()
+    try:
+        claims = decode_access_token(raw_token.strip(), secret)
+        user_id = int(claims["sub"])
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid access token") from None
+
+    user = await session.get(StaffUserRecord, user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid access token")
+    allowed_roles = {StaffRole.MONITOR_OFFICER, StaffRole.MONITOR_SUPERVISOR}
+    if settings.role_auth_enabled and (
+        user.role not in allowed_roles or claims.get("role") != user.role.value
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Booth staff access required")
+    return user
 
 
 async def _get_open_election(session: AsyncSession) -> ElectionRecord:
@@ -60,6 +90,94 @@ async def _managed_booths(
         .order_by(MonitorDeskRecord.desk_no)
     )
     return list(booths)
+
+
+@router.websocket("/ws")
+async def monitor_websocket(websocket: WebSocket) -> None:
+    """Notify authenticated monitor staff when their board may have changed."""
+    connection_id = secrets.token_hex(6)
+    client = websocket.client
+    client_identity = f"{client.host}:{client.port}" if client else "unknown"
+    await websocket.accept()
+    logger.info(
+        "Monitor WebSocket accepted: connection_id=%s client=%s",
+        connection_id,
+        client_identity,
+    )
+    session: AsyncSession | None = None
+    heartbeat_task: asyncio.Task[None] | None = None
+    registered = False
+    try:
+        try:
+            auth_message = await asyncio.wait_for(websocket.receive_json(), timeout=10)
+        except (asyncio.TimeoutError, ValueError, TypeError):
+            await websocket.close(code=1008, reason="Authentication required")
+            return
+        if auth_message.get("type") != "AUTHENTICATE" or not isinstance(auth_message.get("access_token"), str):
+            await websocket.close(code=1008, reason="Invalid authentication message")
+            return
+
+        session = SessionFactory()
+        try:
+            officer = await _monitor_staff_from_token(auth_message["access_token"], session)
+            election = await _get_open_election(session)
+            booths = await _managed_booths(officer, election.id, session)
+        except HTTPException:
+            await websocket.close(code=1008, reason="Monitor authentication failed")
+            return
+        if not booths:
+            await websocket.close(code=1008, reason="No booth is assigned")
+            return
+
+        await register_monitor_socket(websocket)
+        registered = True
+        logger.info(
+            "Monitor WebSocket authenticated: connection_id=%s staff_id=%s role=%s desk_numbers=%s election_id=%s client=%s",
+            connection_id,
+            officer.id,
+            officer.role.value if isinstance(officer.role, StaffRole) else officer.role,
+            [booth.desk_no for booth in booths],
+            election.id,
+            client_identity,
+        )
+        await websocket.send_json({"type": "CONNECTED", "election_id": election.id})
+
+        async def heartbeat() -> None:
+            try:
+                while True:
+                    await asyncio.sleep(25)
+                    await websocket.send_json({"type": "PING"})
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.info("Monitor WebSocket heartbeat ended")
+
+        heartbeat_task = asyncio.create_task(heartbeat())
+        while True:
+            message = await asyncio.wait_for(websocket.receive_json(), timeout=60)
+            if message.get("type") == "PONG":
+                continue
+    except (WebSocketDisconnect, asyncio.TimeoutError):
+        return
+    except Exception:
+        logger.exception("Monitor WebSocket failed")
+        try:
+            await websocket.close(code=1011, reason="Internal server error")
+        except Exception:
+            pass
+    finally:
+        if heartbeat_task is not None:
+            heartbeat_task.cancel()
+            await asyncio.gather(heartbeat_task, return_exceptions=True)
+        if registered:
+            await unregister_monitor_socket(websocket)
+            logger.info(
+                "Monitor WebSocket closed: connection_id=%s client=%s",
+                connection_id,
+                client_identity,
+            )
+        if session is not None:
+            await session.close()
 
 
 @router.get("/board")
@@ -310,6 +428,7 @@ async def assign_voter_to_system(
     voter.vote_allowed_by = officer.id
     system.status = SystemStatus.OCCUPIED
     system.current_voter_id = voter.id
+    system.assignment_token = secrets.token_urlsafe(32)
     session.add(AuditLogRecord(
         actor_id=officer.id,
         system_id=system.id,
@@ -319,6 +438,12 @@ async def assign_voter_to_system(
         details={"election_id": election.id, "serial_no": voter.serial_no, "system_no": system.system_no},
     ))
     await session.commit()
+    await publish_booth_event(system.id, {
+        "type": "BALLOT_READY",
+        "system_id": system.id,
+        "assignment_token": system.assignment_token,
+    })
+    await publish_monitor_event({"type": "BOARD_CHANGED", "reason": "VOTER_ASSIGNED"})
     return {
         "voter_id": voter.id,
         "serial_no": voter.serial_no,
@@ -381,6 +506,7 @@ async def reset_voting_system(
     voter.vote_allowed_by = None
     system.status = SystemStatus.FREE
     system.current_voter_id = None
+    system.assignment_token = None
     session.add(AuditLogRecord(
         actor_id=officer.id,
         system_id=system.id,
@@ -390,4 +516,10 @@ async def reset_voting_system(
         details={"election_id": election.id, "serial_no": voter.serial_no, "system_no": system.system_no},
     ))
     await session.commit()
+    await publish_booth_event(system.id, {
+        "type": "ASSIGNMENT_INVALIDATED",
+        "system_id": system.id,
+        "reason": "SYSTEM_RESET",
+    })
+    await publish_monitor_event({"type": "BOARD_CHANGED", "reason": "SYSTEM_RESET"})
     return {"system_id": system.id, "system_no": system.system_no, "status": "FREE", "voter_id": voter.id}
