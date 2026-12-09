@@ -127,7 +127,6 @@ export default function EntryHome() {
 
   return (
     <div className="entry-page">
-      <h1 className="entry-page-title">{t('entry.title')}</h1>
       <div className="entry-workspace">
         <section className="entry-checkin-card" aria-labelledby="entry-search-title">
           <div className="entry-card-heading">

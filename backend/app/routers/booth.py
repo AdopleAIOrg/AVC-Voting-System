@@ -28,6 +28,7 @@ from app.db.models import (
     VoterStatus,
     VotingSystemRecord,
 )
+from app.services.booth_events import ballot_submitted_event
 from app.services.booth_events import register as register_booth_socket
 from app.services.booth_events import unregister as unregister_booth_socket
 from app.services.booth_events import publish as publish_booth_event
@@ -61,6 +62,7 @@ def _ballot_request_hash(
     voter_id: int,
     system_id: int,
     payload: BallotSubmission,
+    include_assignment_token: bool = True,
 ) -> str:
     """Hash the identity and canonical ballot payload for idempotency checks."""
     canonical = {
@@ -75,6 +77,8 @@ def _ballot_request_hash(
             for selection in sorted(payload.selections, key=lambda item: item.position_id)
         ],
     }
+    if include_assignment_token:
+        canonical["assignment_token"] = payload.assignment_token
     encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -141,7 +145,11 @@ async def booth_websocket(websocket: WebSocket) -> None:
         except (asyncio.TimeoutError, ValueError, TypeError):
             await websocket.close(code=1008, reason="Authentication required")
             return
-        if auth_message.get("type") != "AUTHENTICATE" or not isinstance(auth_message.get("device_token"), str):
+        if (
+            not isinstance(auth_message, dict)
+            or auth_message.get("type") != "AUTHENTICATE"
+            or not isinstance(auth_message.get("device_token"), str)
+        ):
             await websocket.close(code=1008, reason="Invalid authentication message")
             return
 
@@ -321,6 +329,43 @@ async def submit_terminal_ballot(
 ) -> dict[str, object]:
     """Validate and commit one immutable ballot for the voter assigned to this terminal."""
     system = await _system_from_token(authorization, session, lock=True)
+    key = str(payload.idempotency_key)
+    previous = await session.get(IdempotencyKeyRecord, (BALLOT_ENDPOINT, key))
+    if previous is not None:
+        if (
+            previous.system_id != system.id
+            or previous.state != "COMPLETED"
+            or previous.ballot_id is None
+            or not isinstance(previous.response, dict)
+            or previous.response.get("status") != "SUBMITTED"
+            or previous.response.get("ballot_id") != previous.ballot_id
+            or type(previous.response.get("vote_count")) is not int
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"code": "IDEMPOTENCY_KEY_REUSED", "message": "This ballot request key has already been used"},
+            )
+        current_hash = _ballot_request_hash(
+            election_id=previous.election_id,
+            voter_id=previous.voter_id,
+            system_id=system.id,
+            payload=payload,
+        )
+        legacy_hash = _ballot_request_hash(
+            election_id=previous.election_id,
+            voter_id=previous.voter_id,
+            system_id=system.id,
+            payload=payload,
+            include_assignment_token=False,
+        )
+        if previous.request_hash not in {current_hash, legacy_hash}:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"code": "IDEMPOTENCY_KEY_REUSED", "message": "This ballot request key belongs to a different voter or ballot"},
+            )
+        await session.commit()
+        return {**previous.response, "idempotent": True}
+
     if (
         system.status != SystemStatus.OCCUPIED
         or system.current_voter_id is None
@@ -334,32 +379,6 @@ async def submit_terminal_ballot(
                 "message": "This ballot belongs to an earlier terminal assignment. Reload the current voter.",
             },
         )
-    key = str(payload.idempotency_key)
-    previous = await session.get(IdempotencyKeyRecord, (BALLOT_ENDPOINT, key))
-    if previous is not None:
-        if previous.system_id != system.id or previous.response is None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={"code": "IDEMPOTENCY_KEY_REUSED", "message": "This ballot request key has already been used"},
-            )
-        if system.status == SystemStatus.OCCUPIED and system.current_voter_id is not None:
-            current_hash = _ballot_request_hash(
-                election_id=system.election_id,
-                voter_id=system.current_voter_id,
-                system_id=system.id,
-                payload=payload,
-            )
-            if (
-                previous.election_id != system.election_id
-                or previous.voter_id != system.current_voter_id
-                or previous.request_hash != current_hash
-            ):
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail={"code": "IDEMPOTENCY_KEY_REUSED", "message": "This ballot request key belongs to a different voter or ballot"},
-                )
-        await session.commit()
-        return {**previous.response, "idempotent": True}
 
     if system.status != SystemStatus.OCCUPIED or system.current_voter_id is None:
         raise HTTPException(
@@ -492,9 +511,6 @@ async def submit_terminal_ballot(
     except Exception:
         await session.rollback()
         raise
-    await publish_booth_event(system.id, {
-        "type": "BALLOT_SUBMITTED",
-        "system_id": system.id,
-    })
+    await publish_booth_event(system.id, ballot_submitted_event(system.id))
     await publish_monitor_event({"type": "BOARD_CHANGED", "reason": "BALLOT_SUBMITTED"})
     return response

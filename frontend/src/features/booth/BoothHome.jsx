@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { boothApi } from '../../api/boothApi.js'
 import thankYouImage from '../../assets/images/thankyou.avif'
@@ -7,13 +7,19 @@ import voteSymbolImage from '../../assets/images/vote_symbol.png'
 import confirmHandImage from './assets/hand.webp'
 import BallotHeader from '../../components/ui/BallotHeader.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
+import {
+  preparePendingAutomaticRetry,
+  submitWithIdempotencyCollisionRetry,
+} from './submitWithIdempotencyCollisionRetry.js'
 
 const DEVICE_TOKEN_KEY = 'avc-voting-device-token'
+const PENDING_BALLOT_KEY = 'avc-voting-pending-ballot'
+const SELECTION_DRAFT_KEY = 'avc-voting-selection-draft'
 const POLL_JITTER_MS = 2000
 const WEBSOCKET_MAX_ATTEMPTS = 5
 const SESSION_RECOVERY_MAX_ATTEMPTS = 5
 const RECOVERY_BACKOFF_BASE_MS = 1000
-const TAMIL_CHOICE_WORDS = ['', 'ஒரு', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐந்து']
+const TAMIL_CHOICE_WORDS = ['', 'ஒருவர்', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐவர்']
 const POSITION_BACKGROUND_COLORS = [
   ['தலைவர்', '#8ACFF8'],
   ['செயலாளர்', '#FFDDDD'],
@@ -33,6 +39,118 @@ function readSavedToken() {
     return window.localStorage.getItem(DEVICE_TOKEN_KEY) || ''
   } catch {
     return ''
+  }
+}
+
+function getInitialRotationAngle() {
+  return window.matchMedia?.('(orientation: landscape)')?.matches ? 90 : 0
+}
+
+function readPendingBallot() {
+  try {
+    const stored = window.sessionStorage.getItem(PENDING_BALLOT_KEY)
+    if (!stored) return null
+    const pending = JSON.parse(stored)
+    if (
+      typeof pending?.payload?.idempotency_key === 'string'
+      && typeof pending.payload.assignment_token === 'string'
+      && Array.isArray(pending.payload.selections)
+      && Number.isInteger(pending.expectedVoteCount)
+      && pending.expectedVoteCount > 0
+    ) {
+      return {
+        ...pending,
+        automaticRetryCount: Number.isInteger(pending.automaticRetryCount)
+          ? Math.min(1, Math.max(0, pending.automaticRetryCount))
+          : 0,
+        idempotencyCollisionRetryCount: Number.isInteger(pending.idempotencyCollisionRetryCount)
+          ? Math.min(1, Math.max(0, pending.idempotencyCollisionRetryCount))
+          : 0,
+      }
+    }
+    window.sessionStorage.removeItem(PENDING_BALLOT_KEY)
+  } catch {
+    // A malformed or unavailable session entry cannot be used for recovery.
+  }
+  return null
+}
+
+function savePendingBallot(pending) {
+  try {
+    window.sessionStorage.setItem(PENDING_BALLOT_KEY, JSON.stringify(pending))
+    return true
+  } catch {
+    return false
+  }
+}
+
+function clearPendingBallot() {
+  try {
+    window.sessionStorage.removeItem(PENDING_BALLOT_KEY)
+  } catch {
+    // The in-memory state still prevents a new ballot from replacing this attempt.
+  }
+}
+
+function readSelectionDraft(assignmentToken, positions) {
+  try {
+    const stored = window.sessionStorage.getItem(SELECTION_DRAFT_KEY)
+    if (!stored) return null
+    const draft = JSON.parse(stored)
+    if (draft?.assignment_token !== assignmentToken || !Array.isArray(draft.selections)) return null
+
+    const validPositionIds = new Set(positions.map((position) => position.id))
+    const allowedCandidates = new Map(
+      positions.map((position) => [
+        position.id,
+        new Set((position.candidates || []).map((candidate) => candidate.id)),
+      ]),
+    )
+    const selections = {}
+    for (const selection of draft.selections) {
+      if (!validPositionIds.has(Number(selection.position_id)) || !Array.isArray(selection.candidate_ids)) continue
+      const position = positions.find((item) => item.id === Number(selection.position_id))
+      const validIds = [...new Set(selection.candidate_ids)]
+        .filter((candidateId) => allowedCandidates.get(position.id).has(candidateId))
+        .slice(0, position.max_choices)
+      if (validIds.length) selections[position.id] = validIds
+    }
+
+    const maxScreenIndex = Math.max(0, positions.length - 1)
+    const screenIndex = Number.isInteger(draft.screen_index)
+      ? Math.min(maxScreenIndex, Math.max(0, draft.screen_index))
+      : 0
+    const lockedPositionIds = Array.isArray(draft.locked_position_ids)
+      ? draft.locked_position_ids.map(Number).filter((id) => validPositionIds.has(id))
+      : []
+    return { selections, screenIndex, lockedPositionIds }
+  } catch {
+    return null
+  }
+}
+
+function saveSelectionDraft(assignmentToken, selections, screenIndex, lockedPositionIds) {
+  if (!assignmentToken) return
+  try {
+    window.sessionStorage.setItem(SELECTION_DRAFT_KEY, JSON.stringify({
+      assignment_token: assignmentToken,
+      selections: Object.entries(selections).map(([positionId, candidateIds]) => ({
+        position_id: Number(positionId),
+        candidate_ids: candidateIds,
+      })),
+      screen_index: screenIndex,
+      locked_position_ids: [...lockedPositionIds],
+    }))
+  } catch {
+    // Keep the current ballot usable if browser session storage is unavailable.
+  }
+}
+
+function clearSelectionDraft() {
+  try {
+    window.sessionStorage.removeItem(SELECTION_DRAFT_KEY)
+  } catch {
+    // The in-memory selection state can still be cleared.
   }
 }
 
@@ -135,14 +253,17 @@ export default function BoothHome() {
   const [screenIndex, setScreenIndex] = useState(0)
   const [selections, setSelections] = useState({})
   const [submissionKey, setSubmissionKey] = useState('')
+  const [pendingSubmission, setPendingSubmission] = useState(readPendingBallot)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [thankYou, setThankYou] = useState(false)
   const thankYouAudioRef = useRef(null)
   const [lockedPositionIds, setLockedPositionIds] = useState(() => new Set())
-  const [rotationAngle, setRotationAngle] = useState(0)
+  const [rotationAngle, setRotationAngle] = useState(getInitialRotationAngle)
   const [limitNotice, setLimitNotice] = useState('')
   const [confirmingPositionComplete, setConfirmingPositionComplete] = useState(false)
+  const pendingRecoveryStartedRef = useRef(false)
+  const activeSubmissionRef = useRef(false)
 
   const positions = terminal?.positions || []
   const currentPosition = positions[screenIndex]
@@ -165,6 +286,85 @@ export default function BoothHome() {
     () => Object.values(selections).reduce((total, ids) => total + ids.length, 0),
     [selections],
   )
+
+  const sendPendingSubmission = useCallback(async (pending, prepareAudio = false) => {
+    if (!deviceToken || submitting || !pending || activeSubmissionRef.current) return
+    activeSubmissionRef.current = true
+    pendingRecoveryStartedRef.current = true
+    setSubmitting(true)
+    setSubmitError('')
+    const thankYouAudio = thankYouAudioRef.current
+    try {
+      if (thankYouAudio && prepareAudio) {
+        thankYouAudio.currentTime = 0
+        thankYouAudio.muted = true
+        thankYouAudio.loop = true
+        thankYouAudio.play().catch((error) => console.error('Thank-you audio could not be prepared', error))
+      }
+      await submitWithIdempotencyCollisionRetry(pending, {
+        submit: (current) => boothApi.submitBallot(
+          deviceToken,
+          current.payload,
+          current.expectedVoteCount,
+        ),
+        persist: savePendingBallot,
+        makeKey: () => window.crypto.randomUUID(),
+        onRetryPending: (retry) => {
+          setPendingSubmission(retry)
+          setSubmissionKey(retry.payload.idempotency_key)
+        },
+      })
+      clearPendingBallot()
+      clearSelectionDraft()
+      setPendingSubmission(null)
+      setSubmissionKey('')
+      setThankYou(true)
+    } catch (error) {
+      if (thankYouAudio) {
+        thankYouAudio.pause()
+        thankYouAudio.currentTime = 0
+        thankYouAudio.muted = true
+        thankYouAudio.loop = false
+      }
+      if (error.code === 'STALE_ASSIGNMENT') {
+        clearPendingBallot()
+        clearSelectionDraft()
+        setPendingSubmission(null)
+        setSubmissionKey('')
+        pendingRecoveryStartedRef.current = false
+        setTerminal(null)
+        setSelections({})
+        setSubmitError('The voter assignment changed before the server recorded this ballot. Please wait for the current voter to load.')
+      } else {
+        if (error.code === 'DEVICE_TOKEN_REQUIRED' || error.code === 'INVALID_DEVICE_TOKEN') {
+          setShowTokenSetup(true)
+        }
+        setSubmitError(`The server did not confirm this ballot. Retry to check the same submission. ${errorMessage(error)}`)
+      }
+    } finally {
+      activeSubmissionRef.current = false
+      setSubmitting(false)
+    }
+  }, [deviceToken, submitting])
+
+  useEffect(() => {
+    if (!pendingSubmission || !deviceToken || pendingRecoveryStartedRef.current) return
+    const retry = preparePendingAutomaticRetry(pendingSubmission)
+    if (!retry) return
+    if (!savePendingBallot(retry)) {
+      pendingRecoveryStartedRef.current = true
+      setSubmitError('The terminal could not safely record its automatic retry. Use the retry button to check the same submission.')
+      return
+    }
+    pendingRecoveryStartedRef.current = true
+    setPendingSubmission(retry)
+    sendPendingSubmission(retry)
+  }, [deviceToken, pendingSubmission, sendPendingSubmission])
+
+  useEffect(() => {
+    if (pendingSubmission || thankYou || !terminal?.assignment_token) return
+    saveSelectionDraft(terminal.assignment_token, selections, screenIndex, lockedPositionIds)
+  }, [terminal?.assignment_token, pendingSubmission, thankYou, selections, screenIndex, lockedPositionIds])
 
   useEffect(() => {
     try {
@@ -189,7 +389,10 @@ export default function BoothHome() {
   }, [])
 
   useEffect(() => {
-    if (!deviceToken || thankYou) return undefined
+    if (!deviceToken || thankYou || pendingSubmission) {
+      pollNowRef.current = null
+      return undefined
+    }
     let stopped = false
 
     const poll = async () => {
@@ -200,17 +403,19 @@ export default function BoothHome() {
         if (response.state === 'BALLOT') {
           setTerminal((previous) => {
             if (previous?.assignment_token !== response.assignment_token) {
-              setSelections({})
-              setScreenIndex(0)
+              const draft = readSelectionDraft(response.assignment_token, response.positions || [])
+              setSelections(draft?.selections || {})
+              setScreenIndex(draft?.screenIndex || 0)
               setSubmissionKey('')
               setSubmitError('')
-              setLockedPositionIds(new Set())
+              setLockedPositionIds(new Set(draft?.lockedPositionIds || []))
               setLimitNotice('')
               setConfirmingPositionComplete(false)
             }
             return response
           })
         } else {
+          clearSelectionDraft()
           setTerminal(null)
           setSelections({})
           setScreenIndex(0)
@@ -242,7 +447,7 @@ export default function BoothHome() {
       pollNowRef.current = null
       window.clearTimeout(timerId)
     }
-  }, [deviceToken, thankYou])
+  }, [deviceToken, thankYou, pendingSubmission])
 
   useEffect(() => {
     if (!deviceToken) return undefined
@@ -384,6 +589,7 @@ export default function BoothHome() {
     const nextToken = tokenDraft.trim()
     if (!nextToken) return
     setDeviceToken(nextToken)
+    if (pendingSubmission) pendingRecoveryStartedRef.current = false
     setTokenDraft('')
     setTerminal(null)
     setConnectionError('')
@@ -436,61 +642,43 @@ export default function BoothHome() {
     setScreenIndex((index) => Math.min(positions.length - 1, index + 1))
   }
 
-  const submitBallot = async () => {
-    if (submitting) return
-    let key = submissionKey || window.crypto.randomUUID()
-    let retriedIdempotencyConflict = false
-    const thankYouAudio = thankYouAudioRef.current
-    if (thankYouAudio) {
-      thankYouAudio.currentTime = 0
-      thankYouAudio.muted = true
-      thankYouAudio.loop = true
-      thankYouAudio.play().catch((error) => console.error('Thank-you audio could not be prepared', error))
+  const submitBallot = () => {
+    if (submitting || pendingSubmission || activeSubmissionRef.current) return
+    const key = submissionKey || window.crypto.randomUUID()
+    const payload = {
+      idempotency_key: key,
+      assignment_token: terminal?.assignment_token,
+      selections: selectionPayload(positions, selections),
     }
+    const expectedVoteCount = terminal?.election?.ballot_total
+    const selectedVoteCount = payload.selections.reduce(
+      (total, selection) => total + selection.candidate_ids.length,
+      0,
+    )
+    if (
+      typeof payload.assignment_token !== 'string'
+      || payload.assignment_token.length < 32
+      || !Number.isInteger(expectedVoteCount)
+      || expectedVoteCount <= 0
+      || selectedVoteCount !== expectedVoteCount
+    ) {
+      setSubmitError('The ballot is incomplete or the expected vote count is unavailable. No ballot was sent.')
+      return
+    }
+    const pending = {
+      payload,
+      expectedVoteCount,
+      automaticRetryCount: 0,
+      idempotencyCollisionRetryCount: 0,
+    }
+    if (!savePendingBallot(pending)) {
+      setSubmitError('This terminal cannot safely save the ballot recovery key. No ballot was sent. Please contact the election administrator.')
+      return
+    }
+    pendingRecoveryStartedRef.current = true
+    setPendingSubmission(pending)
     setSubmissionKey(key)
-    setSubmitting(true)
-    setSubmitError('')
-    try {
-      while (true) {
-        try {
-          await boothApi.submitBallot(deviceToken, {
-            idempotency_key: key,
-            assignment_token: terminal?.assignment_token,
-            selections: selectionPayload(positions, selections),
-          }, terminal?.election?.ballot_total)
-          break
-        } catch (error) {
-          if (error.code !== 'IDEMPOTENCY_KEY_REUSED' || retriedIdempotencyConflict) {
-            throw error
-          }
-          // This key belongs to another request. A fresh key is safe because
-          // the backend still enforces one ballot per election and voter.
-          retriedIdempotencyConflict = true
-          key = window.crypto.randomUUID()
-          setSubmissionKey(key)
-        }
-      }
-      setThankYou(true)
-    } catch (error) {
-      if (thankYouAudio) {
-        thankYouAudio.pause()
-        thankYouAudio.currentTime = 0
-        thankYouAudio.muted = true
-        thankYouAudio.loop = false
-      }
-      if (error.code === 'STALE_ASSIGNMENT') {
-        setTerminal(null)
-        setSelections({})
-        setScreenIndex(0)
-        setSubmissionKey('')
-        setLockedPositionIds(new Set())
-        setSubmitError('The voter assignment changed. Please wait for the current voter to load.')
-      } else {
-        setSubmitError(errorMessage(error))
-      }
-    } finally {
-      setSubmitting(false)
-    }
+    sendPendingSubmission(pending, true)
   }
 
   const confirmPositionComplete = () => {
@@ -524,6 +712,47 @@ export default function BoothHome() {
     )
   }
 
+  if (pendingSubmission) {
+    return (
+      <main className="booth-locked-screen">
+        <div className="booth-topline">
+          <span className="brand-mark brand-mark--small" aria-hidden="true"><span /></span>
+          <span>AVC Election - Ballot confirmation</span>
+        </div>
+        <section className="booth-locked-content" aria-live="polite">
+          <h1>Ballot receipt not confirmed</h1>
+          <p>The terminal is keeping this ballot request and its original key. Retry to ask the server for the receipt. Do not start another ballot for this voter.</p>
+          {submitError ? <p className="booth-error-banner" role="alert">{submitError}</p> : null}
+          {!deviceToken || showTokenSetup ? (
+            <form className="booth-token-form" onSubmit={saveToken}>
+              <label className="form-field">
+                Voting system token
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={tokenDraft}
+                  onChange={(event) => setTokenDraft(event.target.value)}
+                  placeholder="Paste the token created for this system"
+                  required
+                />
+              </label>
+              <button className="button button-primary" type="submit">Connect this terminal</button>
+            </form>
+          ) : (
+            <>
+              <button className="button button-primary" type="button" onClick={() => sendPendingSubmission(pendingSubmission, true)}>
+                Retry ballot confirmation
+              </button>
+              <button className="booth-token-change" type="button" onClick={() => setShowTokenSetup(true)}>
+                Change device token
+              </button>
+            </>
+          )}
+        </section>
+      </main>
+    )
+  }
+
   if (!terminal) {
     return (
       <main className="booth-locked-screen">
@@ -538,7 +767,13 @@ export default function BoothHome() {
           <p>This screen will open when a booth officer assigns a voter.</p>
           <div className="booth-device-status" role="status">
             <span className={`device-status-light${connectionError ? ' is-error' : ''}`} aria-hidden="true" />
-            <span>{connectionError || (deviceToken ? 'Terminal connected · waiting for assignment' : 'Voting system setup required')}</span>
+            <span>
+              {connectionError || (
+                deviceToken
+                  ? (webSocketConnected ? 'Terminal connected · waiting for assignment' : 'Connecting terminal…')
+                  : 'Voting system setup required'
+              )}
+            </span>
           </div>
           {!deviceToken || showTokenSetup ? (
             <form className="booth-token-form" onSubmit={saveToken}>
@@ -624,7 +859,7 @@ export default function BoothHome() {
             <span role="columnheader">வேட்பாளர் எண்</span>
             <span role="columnheader">வேட்பாளர்களின் பெயர்</span>
             <span role="columnheader">புகைப்படம்</span>
-            <span role="columnheader">தேர்ந்தெடுக்க</span>
+            <span role="columnheader">வாக்குப்பதிவு</span>
           </div>
           <div role="rowgroup">
           {currentCandidates.map((candidate, index) => {
@@ -685,14 +920,16 @@ export default function BoothHome() {
       <footer className="booth-ballot-footer">
         <div className="booth-ballot-count" aria-live="polite">
           <strong>{currentSelection.length} / {tamilChoiceWord(currentPosition.max_choices)}</strong>
-          <span>இந்தப் பதவியில் தேர்ந்தெடுத்தவை · {selectedCount} / {terminal.election.ballot_total} தேர்வுகள்</span>
+          <span>இதுவரை தேர்ந்தெடுக்கப்பட்ட நிர்வாக குழு உறுப்பினர்கள் :{selectedCount} / {terminal.election.ballot_total} தேர்வுகள்</span>
         </div>
       </footer>
       {submitError ? <p className="booth-error-banner" role="alert">{submitError}</p> : null}
       {confirmingPositionComplete ? (
         <ConfirmationDialog
           message="இந்தப் பதவிக்கான தேவையான வாக்குகள் தேர்ந்தெடுக்கப்பட்டன."
-          confirmLabel="தேர்ந்தெடுக்கப்பட்டது"
+          confirmLabel={screenIndex === positions.length - 1
+            ? 'வாக்குகளைச் சமர்ப்பிக்கவும்'
+            : 'அடுத்த பதவிக்கு வாக்களிக்க இங்கே தொடவும்'}
           showHand
           onDismiss={() => setConfirmingPositionComplete(false)}
           onConfirm={confirmPositionComplete}

@@ -183,53 +183,76 @@ Before production load testing:
 
 ## Test plan
 
-### Unit tests
+Use an isolated test database and synthetic terminal credentials. Never run ballot-submission, reset, or load cases against a live election. Backend WebSocket tests need a test client that supports ASGI WebSockets; frontend behavior belongs in Vitest. Use mocked clocks/timers for heartbeat and retry tests instead of waiting for production intervals.
 
-- Device token authentication.
-- WebSocket event serialization.
-- Assignment and reset event creation.
-- Assignment-token mismatch handling.
-- Reconnect backoff calculation.
-- Cache key and invalidation behavior.
+### Backend unit and WebSocket cases
 
-### API tests
+| ID | Setup and action | Expected result |
+|---|---|---|
+| WS-01 | Connect with a valid active device token using the `AUTHENTICATE` message. | Connection receives `CONNECTED` with the matching `system_id`; only that system is registered. |
+| WS-02 | Connect and send no authentication message before the authentication timeout. | Socket closes with policy code `1008`; no system is registered and no assignment data is sent. |
+| WS-03 | Send invalid JSON, a non-object message, or a message without `type: AUTHENTICATE` and a string `device_token`. | Socket closes with `1008`; no system is registered. |
+| WS-04 | Authenticate with an unknown/revoked token or an offline terminal. | Socket closes with `1008`; no `CONNECTED` event or assignment data is sent. |
+| WS-05 | Open a second valid connection for the same system. | The old socket closes with code `4001`; the new socket is registered and receives events. |
+| WS-06 | Send `PONG` after the server heartbeat `PING`. | `last_seen_at` advances; the raw device token is absent from logs. |
+| WS-07 | Disconnect a client, then publish an event for its system. | Disconnect cleanup removes the socket; publish completes without failing other connected systems. |
+| WS-08 | Publish to system A while systems A and B are connected. | Only system A receives the event; a failed/stale socket is unregistered. |
+| WS-09 | Serialize each supported event type. | Payload has the documented `type` and `system_id`; assignment token appears only in `BALLOT_READY`; no selections, votes, or voter details are included. |
 
-- Valid WebSocket connection.
-- Invalid or disabled device.
-- Assignment event after commit.
-- No event after rollback.
-- Reset invalidation.
-- Old assignment token returns `STALE_ASSIGNMENT`.
-- Valid ballot still returns `SUBMITTED`.
-- Timeout reuses idempotency key.
-- `IDEMPOTENCY_KEY_REUSED` creates one new key and retries once.
-- Invalid receipt does not show success.
-- Duplicate submission returns the original receipt.
+### API and transaction cases
 
-### Frontend tests
+| ID | Setup and action | Expected result |
+|---|---|---|
+| API-01 | Assign an entered voter to a connected terminal and allow the transaction to commit. | Terminal receives one `BALLOT_READY` containing its current assignment token; booth then calls `GET /booth/session` for authoritative ballot data. |
+| API-02 | Force assignment to roll back. | No `BALLOT_READY` is published and the terminal remains unchanged. |
+| API-03 | Reset an occupied terminal and allow the transaction to commit. | Terminal receives `ASSIGNMENT_INVALIDATED` with reason `SYSTEM_RESET`; booth reloads the session, clears the old ballot/selections, and receives the locked state. |
+| API-04 | Force reset to roll back. | No invalidation event is published and persisted assignment state is unchanged. |
+| API-05 | Submit a valid ballot and allow the transaction to commit. | Terminal receives `BALLOT_SUBMITTED`; response remains the HTTP `SUBMITTED` receipt; the event contains no ballot or vote data. |
+| API-06 | Force ballot submission to roll back. | No `BALLOT_SUBMITTED` is published; no ballot/votes are committed; no success receipt is returned. |
+| API-07 | Submit with the previous assignment token after reset or reassignment. | HTTP returns `STALE_ASSIGNMENT`; no ballot or votes are created. |
+| API-08 | Submit the same completed request again with the same idempotency key and payload. | Original receipt is returned as idempotent; exactly one ballot exists. |
+| API-09 | Reuse an idempotency key for a different payload, then exercise the client retry path. | Server returns `IDEMPOTENCY_KEY_REUSED`; client generates one new key and retries once, without duplicating a ballot. |
+| API-10 | Simulate timeout after the server may have committed, then retry. | Retry uses the same idempotency key and resolves to the original receipt or a clear failure; it never creates a second ballot. |
 
-- WebSocket connects on booth startup.
-- `BALLOT_READY` loads the ballot.
-- Reset clears selections immediately.
-- Token change clears old selections.
-- WebSocket reconnects after network loss.
-- Polling fallback works when WebSocket fails.
-- Long voting session preserves selections.
-- Thank-you screen appears only for a valid receipt.
+### Frontend and HTTP receipt cases
 
-### Concurrency tests
+| ID | Setup and action | Expected result |
+|---|---|---|
+| FE-01 | Mount the booth with a saved device token. | One WebSocket is opened and sends `AUTHENTICATE`; UI shows connected only after `CONNECTED`. |
+| FE-02 | Deliver `BALLOT_READY`. | Booth calls `GET /booth/session`; it renders only the authenticated HTTP response and its current assignment token. |
+| FE-03 | Deliver `ASSIGNMENT_INVALIDATED`. | Booth reloads the session; when the server reports locked/no assignment, old voter details and selections are cleared. |
+| FE-04 | Change the assignment token in the session response while a ballot is open. | Existing selections are cleared before the new assignment is used. |
+| FE-05 | Deliver `BALLOT_SUBMITTED` or an unknown event. | A known event may trigger a session refresh; an unknown event cannot inject ballot data or mark a vote as submitted. |
+| FE-06 | Drop the socket repeatedly, then restore the network. | Reconnect delay increases with bounded jitter; after the configured WebSocket attempts, session recovery uses HTTP and reconnects after recovery succeeds. |
+| FE-07 | Reject WebSocket creation/authentication or keep the socket unavailable. | Existing polling fallback continues to load authoritative session state; ballot submission still uses HTTP. |
+| FE-08 | Change the device token or unmount the booth. | Old socket and retry timers are closed/cleared; no second live connection remains for the old token. |
+| FE-09 | Keep a ballot open through several notification/reconnect cycles without changing assignment. | User selections remain intact; a genuinely changed assignment token clears them. |
+| FE-10 | Return HTTP 200 with a valid receipt containing `status: SUBMITTED`, a ballot ID, and the expected vote count. | Thank-you screen appears only after the response passes all receipt checks. |
+| FE-11 | Return HTML, unreadable/empty JSON, `{}`, a missing ballot ID, wrong status, or a mismatched vote count with HTTP 200. | No thank-you screen; preserve the retry idempotency key and show the unconfirmed/error state. |
+| FE-12 | Return a valid duplicate-submission receipt. | Thank-you screen appears from the validated original receipt; no extra ballot is created. |
 
-- 150 idle WebSocket connections.
-- 450 idle WebSocket connections.
-- 150 simultaneous assignments.
-- 450 simultaneous assignments.
-- 150 simultaneous ballot submissions.
-- 450 simultaneous ballot submissions.
-- Simultaneous reset and ballot submission.
-- Simultaneous assignment attempts for the same voter.
-- Database pool exhaustion and recovery.
-- Redis outage and recovery.
-- API worker restart with active terminals.
+### Redis and cache cases (run when those phases are implemented)
+
+| ID | Setup and action | Expected result |
+|---|---|---|
+| REDIS-01 | Run at least two API workers; connect a terminal to worker A, then assign/reset through worker B. | The connected terminal receives the committed event across workers. Unrelated systems receive nothing. |
+| REDIS-02 | Stop Redis during assignment/reset and ballot traffic. | Database transactions remain authoritative; HTTP polling recovers booth state; no ballot is accepted or lost because of Redis. |
+| CACHE-01 | Load positions/candidates twice for one election, then change a position or candidate. | Configuration cache is reused before invalidation and refreshed after invalidation; current voter, tokens, selections, ballots, and votes are never cached. |
+| CACHE-02 | Supply corrupt/expired cache data or make Redis unavailable. | Read falls back to PostgreSQL and ballot submission continues to validate against PostgreSQL. |
+
+### Concurrency and load cases
+
+| ID | Load/action | Expected result |
+|---|---|---|
+| LOAD-01 | Hold 150 idle authenticated booth sockets, then publish assignment/reset events. | All intended terminals remain connected and receive their own events; record connection success, event latency, memory, CPU, and file descriptors. |
+| LOAD-02 | Repeat LOAD-01 with 450 idle sockets. | Same correctness as LOAD-01; no cross-terminal delivery or unbounded resource growth. |
+| LOAD-03 | Run 150 simultaneous valid assignments and ballot submissions against isolated test data. | Database constraints and transactions preserve one valid assignment/ballot per voter; record latency and pool wait. |
+| LOAD-04 | Repeat LOAD-03 with 450 concurrent operations. | Same correctness; no duplicate ballots, stale-token acceptance, or lost committed events. |
+| LOAD-05 | Race assignment attempts for one voter and race reset against submission. | Row locks/state checks allow only a valid outcome; persisted voter, system, assignment token, ballot, and event state agree. |
+| LOAD-06 | Saturate the configured DB pool, then release load; restart an API worker with active terminals. | Requests recover or fail explicitly without corrupt state; terminals reconnect and reload from `/booth/session`. |
+| LOAD-07 | Interrupt and restore Redis during multi-worker load. | Matches REDIS-02; after recovery, new committed events reach sockets on other workers. |
+
+Before running load cases, record the agreed p95/p99 latency and resource limits. The plan does not set numeric performance targets yet; load-test acceptance must use targets approved for the deployment.
 
 ### Acceptance criteria
 
