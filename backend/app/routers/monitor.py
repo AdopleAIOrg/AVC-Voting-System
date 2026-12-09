@@ -25,7 +25,11 @@ from app.db.models import (
     VotingSystemRecord,
 )
 from app.schemas.systems import BoothAssignmentRequest
-from app.services.booth_events import publish as publish_booth_event
+from app.services.booth_events import (
+    assignment_invalidated_event,
+    ballot_ready_event,
+    publish as publish_booth_event,
+)
 from app.services.monitor_events import publish as publish_monitor_event
 from app.services.monitor_events import register as register_monitor_socket
 from app.services.monitor_events import unregister as unregister_monitor_socket
@@ -438,11 +442,10 @@ async def assign_voter_to_system(
         details={"election_id": election.id, "serial_no": voter.serial_no, "system_no": system.system_no},
     ))
     await session.commit()
-    await publish_booth_event(system.id, {
-        "type": "BALLOT_READY",
-        "system_id": system.id,
-        "assignment_token": system.assignment_token,
-    })
+    await publish_booth_event(
+        system.id,
+        ballot_ready_event(system.id, system.assignment_token),
+    )
     await publish_monitor_event({"type": "BOARD_CHANGED", "reason": "VOTER_ASSIGNED"})
     return {
         "voter_id": voter.id,
@@ -516,10 +519,9 @@ async def reset_voting_system(
         details={"election_id": election.id, "serial_no": voter.serial_no, "system_no": system.system_no},
     ))
     await session.commit()
-    await publish_booth_event(system.id, {
-        "type": "ASSIGNMENT_INVALIDATED",
-        "system_id": system.id,
-        "reason": "SYSTEM_RESET",
-    })
+    await publish_booth_event(
+        system.id,
+        assignment_invalidated_event(system.id, "SYSTEM_RESET"),
+    )
     await publish_monitor_event({"type": "BOARD_CHANGED", "reason": "SYSTEM_RESET"})
     return {"system_id": system.id, "system_no": system.system_no, "status": "FREE", "voter_id": voter.id}

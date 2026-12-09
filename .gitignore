@@ -27,3 +27,10 @@ backend/media/candidates/
 .DS_Store
 Thumbs.db
 election_voting_app_result.md
+
+# Local WebSocket test artifacts
+/backend/tests/WEBSOCKET_TEST_RESULTS.md
+/backend/tests/WS-02-test-case.md
+/backend/tests/test_booth_websocket.py
+/frontend/src/features/booth/BoothHome.*.test.jsx
+/frontend/src/features/booth/submitWithIdempotencyCollisionRetry.test.js

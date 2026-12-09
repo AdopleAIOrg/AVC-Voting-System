@@ -1631,3 +1631,152 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Landscape kiosk ballot screen, aligned to the approved terminal layout. */
+.booth-ballot-footer {
+  border-top-color: #102c52;
+  background: #102c52;
+  color: #fff;
+}
+
+.booth-ballot-footer .booth-ballot-count strong,
+.booth-ballot-footer .booth-ballot-count span {
+  color: #fff;
+}
+
+.booth-ballot-footer .booth-ballot-count span {
+  font-size: 12px;
+}
+
+.booth-voting-screen.rotation-90,
+.booth-voting-screen.rotation-270,
+.booth-voting-screen.rotation-180 {
+  border: 1px solid #d2d7dc;
+  border-radius: 14px;
+  padding: 4px;
+  background: #fff;
+}
+
+.booth-voting-screen.rotation-90,
+.booth-voting-screen.rotation-270 {
+  overflow: hidden;
+}
+
+.booth-voting-screen.rotation-90 .booth-ballot-header,
+.booth-voting-screen.rotation-270 .booth-ballot-header {
+  min-height: 104px;
+  grid-template-columns: minmax(64px, 120px) minmax(0, 1fr) minmax(48px, 72px);
+  gap: 6px;
+  padding: 6px 4px;
+}
+
+.booth-voting-screen.rotation-90 .booth-voting-logo,
+.booth-voting-screen.rotation-270 .booth-voting-logo {
+  width: min(100%, 118px);
+  height: 82px;
+  margin-left: 2px;
+}
+
+.booth-voting-screen.rotation-90 .booth-voting-masthead h2,
+.booth-voting-screen.rotation-270 .booth-voting-masthead h2 {
+  font-size: clamp(14px, 1.5vw, 24px) !important;
+}
+
+.booth-voting-screen.rotation-90 .booth-voting-masthead p,
+.booth-voting-screen.rotation-270 .booth-voting-masthead p {
+  font-size: clamp(10px, 1.05vw, 13px) !important;
+}
+
+.booth-voting-screen.rotation-90 .booth-voting-flag,
+.booth-voting-screen.rotation-270 .booth-voting-flag {
+  width: min(100%, 70px);
+  height: 62px;
+  margin-right: 2px;
+}
+
+.booth-voting-screen.rotation-90 .booth-assigned-voter,
+.booth-voting-screen.rotation-270 .booth-assigned-voter {
+  min-height: 78px;
+  padding: 7px clamp(16px, 3vw, 42px);
+}
+
+.booth-voting-screen.rotation-90 .booth-assigned-voter-details,
+.booth-voting-screen.rotation-270 .booth-assigned-voter-details {
+  font-size: clamp(15px, 1.6vw, 18px);
+}
+
+.booth-voting-screen.rotation-90 .booth-assigned-voter-photo,
+.booth-voting-screen.rotation-90 .booth-assigned-voter-photo-empty,
+.booth-voting-screen.rotation-270 .booth-assigned-voter-photo,
+.booth-voting-screen.rotation-270 .booth-assigned-voter-photo-empty {
+  width: 58px;
+  height: 64px;
+  border: 1px solid #dce5ed;
+  border-radius: 8px;
+}
+
+.booth-voting-screen.rotation-90 .booth-position-content,
+.booth-voting-screen.rotation-270 .booth-position-content {
+  width: min(100%, 1500px);
+  padding: 10px clamp(10px, 2vw, 24px) 8px;
+}
+
+.booth-voting-screen.rotation-90 .booth-candidate-row-name strong,
+.booth-voting-screen.rotation-270 .booth-candidate-row-name strong {
+  font-size: clamp(16px, 1.35vw, 19px);
+}
+
+.booth-voting-screen.rotation-90 .booth-ballot-footer,
+.booth-voting-screen.rotation-270 .booth-ballot-footer {
+  min-height: 78px;
+  padding: 9px clamp(16px, 3vw, 42px);
+  border-top-color: #102c52;
+  background: #102c52;
+  color: #fff;
+}
+
+.booth-voting-screen.rotation-90 .booth-ballot-footer .booth-ballot-count strong,
+.booth-voting-screen.rotation-90 .booth-ballot-footer .booth-ballot-count span,
+.booth-voting-screen.rotation-270 .booth-ballot-footer .booth-ballot-count strong,
+.booth-voting-screen.rotation-270 .booth-ballot-footer .booth-ballot-count span {
+  color: #fff;
+}
+
+.booth-voting-screen.rotation-90 .booth-position-title-line,
+.booth-voting-screen.rotation-270 .booth-position-title-line {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  overflow: visible;
+  white-space: normal;
+}
+
+.booth-voting-screen.rotation-90 .booth-position-heading,
+.booth-voting-screen.rotation-270 .booth-position-heading,
+.booth-voting-screen.rotation-90 .booth-position-title-line .booth-position-instruction,
+.booth-voting-screen.rotation-270 .booth-position-title-line .booth-position-instruction {
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.booth-voting-screen.rotation-90 .booth-candidate-table-header,
+.booth-voting-screen.rotation-90 .booth-candidate-table-row,
+.booth-voting-screen.rotation-270 .booth-candidate-table-header,
+.booth-voting-screen.rotation-270 .booth-candidate-table-row {
+  grid-template-columns: 104px minmax(0, 1fr) 88px 190px;
+}
+
+.booth-voting-screen.rotation-90 .booth-candidate-table-header > span:first-child,
+.booth-voting-screen.rotation-270 .booth-candidate-table-header > span:first-child {
+  grid-column: 1;
+  justify-self: stretch;
+  text-align: center;
+}
+
+.booth-voting-screen.rotation-90 .booth-candidate-table-header > span:nth-child(2),
+.booth-voting-screen.rotation-270 .booth-candidate-table-header > span:nth-child(2) {
+  grid-column: 2;
+  justify-self: stretch;
+  text-align: left;
+}

@@ -19,18 +19,27 @@ async function boothRequest(path, deviceToken, options = {}) {
       ...options.headers,
     },
   })
-  let payload
-  try {
-    payload = await response.json()
-  } catch {
-    if (response.ok) {
-      throw new ApiError(
-        'The voting terminal received an invalid server response.',
-        response.status,
-        'INVALID_SERVER_RESPONSE',
-      )
+  const contentType = response.headers.get('content-type') || ''
+  const hasJsonContentType = /^application\/(?:json|[a-z0-9.+-]+\+json)(?:\s*;|$)/i.test(contentType)
+  let payload = {}
+  if (hasJsonContentType) {
+    try {
+      payload = await response.json()
+    } catch {
+      if (response.ok) {
+        throw new ApiError(
+          'The voting terminal received an invalid server response. Keep the same request key and retry.',
+          response.status,
+          'INVALID_SERVER_RESPONSE',
+        )
+      }
     }
-    payload = {}
+  } else if (response.ok) {
+    throw new ApiError(
+      'The voting terminal received an invalid server response. Keep the same request key and retry.',
+      response.status,
+      'INVALID_SERVER_RESPONSE',
+    )
   }
   if (!response.ok) {
     const detail = payload?.detail
@@ -44,7 +53,13 @@ async function boothRequest(path, deviceToken, options = {}) {
 
 export const boothApi = {
   connectWebSocket(deviceToken, onMessage, onStateChange) {
-    const socket = new WebSocket(webSocketUrl('/api/booth/ws'))
+    let socket
+    try {
+      socket = new WebSocket(webSocketUrl('/api/booth/ws'))
+    } catch {
+      onStateChange?.('ERROR')
+      return null
+    }
     socket.onopen = () => {
       onStateChange?.('OPEN')
       socket.send(JSON.stringify({ type: 'AUTHENTICATE', device_token: deviceToken }))
@@ -85,7 +100,20 @@ export const boothApi = {
     return boothRequest('/booth/session', deviceToken)
   },
 
-  submitBallot(deviceToken, payload, expectedVoteCount = null) {
+  submitBallot(deviceToken, payload, expectedVoteCount) {
+    const payloadVoteCount = Array.isArray(payload?.selections)
+      ? payload.selections.reduce(
+        (total, selection) => total + (Array.isArray(selection?.candidate_ids) ? selection.candidate_ids.length : 0),
+        0,
+      )
+      : 0
+    if (!Number.isInteger(expectedVoteCount) || expectedVoteCount <= 0 || payloadVoteCount !== expectedVoteCount) {
+      throw new ApiError(
+        'The ballot could not be confirmed because its expected vote count is unavailable or invalid.',
+        400,
+        'INVALID_BALLOT_EXPECTATION',
+      )
+    }
     return boothRequest('/booth/ballot', deviceToken, {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -94,7 +122,8 @@ export const boothApi = {
         receipt?.status !== 'SUBMITTED'
         || !Number.isInteger(receipt?.ballot_id)
         || receipt.ballot_id <= 0
-        || (expectedVoteCount != null && receipt.vote_count !== expectedVoteCount)
+        || !Number.isInteger(receipt?.vote_count)
+        || receipt.vote_count !== expectedVoteCount
       ) {
         throw new ApiError(
           'The ballot was not confirmed by the server. Keep the same request key and retry.',
