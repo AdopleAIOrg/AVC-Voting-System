@@ -60,6 +60,18 @@ async def unregister(system_id: int, websocket: WebSocket) -> None:
             _connections.pop(system_id, None)
 
 
+async def get_connected_system_ids(system_ids: list[int]) -> list[int]:
+    """Return registered terminal IDs that currently have a live socket."""
+    allowed_ids = set(system_ids)
+    async with _connections_lock:
+        connected_ids = {
+            system_id
+            for system_id, sockets in _connections.items()
+            if sockets and system_id in allowed_ids
+        }
+    return sorted(connected_ids)
+
+
 async def publish(system_id: int, message: dict[str, object]) -> None:
     async with _connections_lock:
         targets = list(_connections.get(system_id, ()))

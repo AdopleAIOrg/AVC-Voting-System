@@ -38,7 +38,7 @@ from app.services.ballot_cache import get_ballot_config, set_ballot_config
 
 router = APIRouter(prefix="/booth", tags=["voting terminal"])
 BALLOT_ENDPOINT = "POST:/booth/ballot"
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 
 
 class PositionSelection(BaseModel):
@@ -131,18 +131,20 @@ async def booth_websocket(websocket: WebSocket) -> None:
     client = websocket.client
     client_identity = f"{client.host}:{client.port}" if client else "unknown"
     await websocket.accept()
-    logger.info(
-        "Booth WebSocket accepted: connection_id=%s client=%s",
-        connection_id,
-        client_identity,
-    )
     system_id: int | None = None
+    system: VotingSystemRecord | None = None
+    system_name: str | None = None
     session: AsyncSession | None = None
     heartbeat_task: asyncio.Task[None] | None = None
     try:
         try:
             auth_message = await asyncio.wait_for(websocket.receive_json(), timeout=10)
         except (asyncio.TimeoutError, ValueError, TypeError):
+            logger.warning(
+                "Booth WebSocket authentication rejected: connection_id=%s reason=authentication_timeout_or_invalid_json client=%s",
+                connection_id,
+                client_identity,
+            )
             await websocket.close(code=1008, reason="Authentication required")
             return
         if (
@@ -150,26 +152,42 @@ async def booth_websocket(websocket: WebSocket) -> None:
             or auth_message.get("type") != "AUTHENTICATE"
             or not isinstance(auth_message.get("device_token"), str)
         ):
+            logger.warning(
+                "Booth WebSocket authentication rejected: connection_id=%s reason=invalid_authentication_message client=%s",
+                connection_id,
+                client_identity,
+            )
             await websocket.close(code=1008, reason="Invalid authentication message")
             return
 
         session = SessionFactory()
         try:
             system = await _system_from_raw_token(auth_message["device_token"].strip(), session)
-        except HTTPException:
+        except HTTPException as exc:
+            logger.warning(
+                "Booth WebSocket authentication rejected: connection_id=%s reason=device_authentication_failed http_status=%s client=%s",
+                connection_id,
+                exc.status_code,
+                client_identity,
+            )
             await websocket.close(code=1008, reason="Invalid device token")
             return
         if system.status == SystemStatus.OFFLINE:
+            logger.warning(
+                "Booth WebSocket authentication rejected: connection_id=%s system_id=%s system_no=%s reason=system_offline client=%s",
+                connection_id,
+                system.id,
+                system.system_no,
+                client_identity,
+            )
             await websocket.close(code=1008, reason="Voting system is offline")
             return
         system_id = system.id
+        system_name = system.name or f"SYSTEM-{system.system_no}"
         logger.info(
-            "Booth WebSocket authenticated: connection_id=%s system_id=%s system_no=%s desk_id=%s client=%s",
-            connection_id,
-            system.id,
-            system.system_no,
+            "Booth WebSocket authenticated: system_name=%s booth_id=%s",
+            system_name,
             system.monitor_desk_id,
-            client_identity,
         )
         await register_booth_socket(system_id, websocket)
         await websocket.send_json({"type": "CONNECTED", "system_id": system_id})
@@ -204,12 +222,6 @@ async def booth_websocket(websocket: WebSocket) -> None:
             await asyncio.gather(heartbeat_task, return_exceptions=True)
         if system_id is not None:
             await unregister_booth_socket(system_id, websocket)
-            logger.info(
-                "Booth WebSocket closed: connection_id=%s system_id=%s client=%s",
-                connection_id,
-                system_id,
-                client_identity,
-            )
         if session is not None:
             await session.close()
 

@@ -852,6 +852,17 @@
   margin-top: 0;
 }
 
+.booth-confirmation-dialog .booth-confirmation-message {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  border: 1px solid #f0d465;
+  border-radius: 10px;
+  background: #fff5cc;
+  box-shadow: 0 3px 10px rgb(42 56 72 / 8%);
+  color: #183653;
+  font-weight: 700;
+}
+
 .booth-confirmation-actions .button {
   display: inline-flex;
   min-height: 96px;
@@ -1728,11 +1739,26 @@
 
 .booth-voting-screen.rotation-90 .booth-ballot-footer,
 .booth-voting-screen.rotation-270 .booth-ballot-footer {
+  flex: 0 0 auto;
   min-height: 78px;
-  padding: 9px clamp(16px, 3vw, 42px);
+  padding: clamp(6px, 1vh, 10px) clamp(8px, 1.3vh, 18px);
   border-top-color: #102c52;
   background: #102c52;
   color: #fff;
+  overflow: visible;
+}
+
+.booth-voting-screen.rotation-90 .booth-ballot-count,
+.booth-voting-screen.rotation-270 .booth-ballot-count {
+  min-width: 0;
+}
+
+.booth-voting-screen.rotation-90 .booth-ballot-count span,
+.booth-voting-screen.rotation-270 .booth-ballot-count span {
+  min-width: 0;
+  max-width: none;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 .booth-voting-screen.rotation-90 .booth-ballot-footer .booth-ballot-count strong,
@@ -1744,10 +1770,11 @@
 
 .booth-voting-screen.rotation-90 .booth-position-title-line,
 .booth-voting-screen.rotation-270 .booth-position-title-line {
-  flex-wrap: wrap;
-  align-items: flex-start;
-  overflow: visible;
-  white-space: normal;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
 }
 
 .booth-voting-screen.rotation-90 .booth-position-heading,
@@ -1755,9 +1782,35 @@
 .booth-voting-screen.rotation-90 .booth-position-title-line .booth-position-instruction,
 .booth-voting-screen.rotation-270 .booth-position-title-line .booth-position-instruction {
   min-width: 0;
-  flex: 0 1 auto;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* Keep the complete, data-driven ballot heading on one line at every zoom. */
+.booth-position-title-line {
+  min-width: 0;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow: auto;
+  font-size: clamp(10px, 1vw, 15px);
+  white-space: nowrap;
+  overscroll-behavior: contain;
+}
+
+.booth-position-title-line .booth-position-heading,
+.booth-position-title-line .booth-position-instruction {
+  min-width: max-content;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.booth-voting-screen.rotation-90 .booth-position-title-line,
+.booth-voting-screen.rotation-270 .booth-position-title-line {
+  /* The rotated line runs along the viewport height, so scale to that axis. */
+  font-size: min(clamp(10px, 1.15vw, 17px), clamp(3px, 1.5vh, 17px));
+  overflow: auto;
 }
 
 .booth-voting-screen.rotation-90 .booth-candidate-table-header,
