@@ -20,6 +20,13 @@ const WEBSOCKET_MAX_ATTEMPTS = 5
 const SESSION_RECOVERY_MAX_ATTEMPTS = 5
 const RECOVERY_BACKOFF_BASE_MS = 1000
 const TAMIL_CHOICE_WORDS = ['', 'ஒருவர்', 'இரண்டு', 'மூன்று', 'நான்கு', 'ஐவர்']
+const TAMIL_NOMINEE_COUNT_WORDS = {
+  1: ['ஒருவர்', 'அவரே தேர்ந்தெடுக்கப்பட்டார்'],
+  2: ['இருவர்', 'இருவருமே தேர்ந்தெடுக்கப்பட்டனர்'],
+  3: ['மூவர்', 'மூவருமே தேர்ந்தெடுக்கப்பட்டனர்'],
+  4: ['நால்வர்', 'நால்வருமே தேர்ந்தெடுக்கப்பட்டனர்'],
+  5: ['ஐவர்', 'ஐவருமே தேர்ந்தெடுக்கப்பட்டனர்'],
+}
 const POSITION_BACKGROUND_COLORS = [
   ['தலைவர்', '#8ACFF8'],
   ['செயலாளர்', '#FFDDDD'],
@@ -32,6 +39,14 @@ const POSITION_BACKGROUND_COLORS = [
 
 function tamilChoiceWord(count) {
   return TAMIL_CHOICE_WORDS[count] || String(count)
+}
+
+function autoSelectionMessage(position) {
+  const choiceCount = position.max_choices
+  const [countWord, selectedPhrase] = TAMIL_NOMINEE_COUNT_WORDS[choiceCount]
+    || [`${choiceCount} பேர்`, `${choiceCount} பேருமே தேர்ந்தெடுக்கப்பட்டனர்`]
+  const constituencyName = (position.name_ta || '').trim().replace(/\s*தொகுதி$/u, '')
+  return `${constituencyName} தொகுதியில் ${countWord} மட்டும் வேட்பு மனு தாக்கல் செய்ததால் ${selectedPhrase}`
 }
 
 function readSavedToken() {
@@ -230,7 +245,7 @@ function ConfirmationDialog({ title, message, confirmLabel, onConfirm, onDismiss
         }}
       >
         {title ? <h2 id="booth-confirmation-title">{title}</h2> : null}
-        <p>{message}</p>
+        <p className="booth-confirmation-message">{message}</p>
         <div className="booth-confirmation-actions">
           <button className="button button-primary" type="button" onClick={onConfirm}>
             <span>{confirmLabel}</span>
@@ -262,11 +277,14 @@ export default function BoothHome() {
   const [rotationAngle, setRotationAngle] = useState(getInitialRotationAngle)
   const [limitNotice, setLimitNotice] = useState('')
   const [confirmingPositionComplete, setConfirmingPositionComplete] = useState(false)
+  const [autoSelectionNotice, setAutoSelectionNotice] = useState('')
   const pendingRecoveryStartedRef = useRef(false)
   const activeSubmissionRef = useRef(false)
 
   const positions = terminal?.positions || []
   const currentPosition = positions[screenIndex]
+  const currentPositionId = currentPosition?.id
+  const currentPositionMaxChoices = currentPosition?.max_choices
   const currentYear = Number(new Intl.DateTimeFormat('en', {
     year: 'numeric',
     timeZone: 'Asia/Kolkata',
@@ -281,11 +299,46 @@ export default function BoothHome() {
       a.name_ta.localeCompare(b.name_ta, 'ta', { sensitivity: 'base' })),
     [currentPosition],
   )
+  const currentCandidateIdsKey = JSON.stringify(currentCandidates.map((candidate) => candidate.id))
+  const currentCandidateIds = useMemo(() => JSON.parse(currentCandidateIdsKey), [currentCandidateIdsKey])
   const currentSelection = currentPosition ? (selections[currentPosition.id] || []) : []
   const selectedCount = useMemo(
     () => Object.values(selections).reduce((total, ids) => total + ids.length, 0),
     [selections],
   )
+
+  useEffect(() => {
+    if (
+      !terminal?.assignment_token
+      || currentPositionId == null
+      || currentPositionMaxChoices <= 0
+      || currentCandidateIds.length !== currentPositionMaxChoices
+      || lockedPositionIds.has(currentPositionId)
+    ) return
+
+    const candidateIds = currentCandidateIds
+    const allCandidatesSelected = candidateIds.every((candidateId) => currentSelection.includes(candidateId))
+    const message = autoSelectionMessage({
+      max_choices: currentPositionMaxChoices,
+      name_ta: currentPositionName,
+    })
+    if (!allCandidatesSelected || currentSelection.length !== currentPositionMaxChoices) {
+      setSelections((previous) => ({
+        ...previous,
+        [currentPositionId]: candidateIds,
+      }))
+    }
+    setAutoSelectionNotice(message)
+    setConfirmingPositionComplete(true)
+  }, [
+    terminal?.assignment_token,
+    currentPositionId,
+    currentPositionMaxChoices,
+    currentPositionName,
+    currentCandidateIds,
+    currentSelection,
+    lockedPositionIds,
+  ])
 
   const sendPendingSubmission = useCallback(async (pending, prepareAudio = false) => {
     if (!deviceToken || submitting || !pending || activeSubmissionRef.current) return
@@ -334,6 +387,8 @@ export default function BoothHome() {
         pendingRecoveryStartedRef.current = false
         setTerminal(null)
         setSelections({})
+        setConfirmingPositionComplete(false)
+        setAutoSelectionNotice('')
         setSubmitError('The voter assignment changed before the server recorded this ballot. Please wait for the current voter to load.')
       } else {
         if (error.code === 'DEVICE_TOKEN_REQUIRED' || error.code === 'INVALID_DEVICE_TOKEN') {
@@ -411,6 +466,7 @@ export default function BoothHome() {
               setLockedPositionIds(new Set(draft?.lockedPositionIds || []))
               setLimitNotice('')
               setConfirmingPositionComplete(false)
+              setAutoSelectionNotice('')
             }
             return response
           })
@@ -424,6 +480,7 @@ export default function BoothHome() {
           setLockedPositionIds(new Set())
           setLimitNotice('')
           setConfirmingPositionComplete(false)
+          setAutoSelectionNotice('')
         }
         return true
       } catch (error) {
@@ -580,6 +637,7 @@ export default function BoothHome() {
       setLockedPositionIds(new Set())
       setLimitNotice('')
       setConfirmingPositionComplete(false)
+      setAutoSelectionNotice('')
     }, 5000)
     return () => window.clearTimeout(timerId)
   }, [thankYou])
@@ -638,6 +696,7 @@ export default function BoothHome() {
       || currentSelection.length !== currentPosition.max_choices
     ) return
     setConfirmingPositionComplete(false)
+    setAutoSelectionNotice('')
     setLockedPositionIds((previous) => new Set(previous).add(currentPosition.id))
     setScreenIndex((index) => Math.min(positions.length - 1, index + 1))
   }
@@ -684,6 +743,7 @@ export default function BoothHome() {
   const confirmPositionComplete = () => {
     if (!currentPosition || currentSelection.length !== currentPosition.max_choices) return
     setConfirmingPositionComplete(false)
+    setAutoSelectionNotice('')
     if (screenIndex === positions.length - 1) {
       submitBallot()
       return
@@ -926,12 +986,15 @@ export default function BoothHome() {
       {submitError ? <p className="booth-error-banner" role="alert">{submitError}</p> : null}
       {confirmingPositionComplete ? (
         <ConfirmationDialog
-          message="இந்தப் பதவிக்கான தேவையான வாக்குகள் தேர்ந்தெடுக்கப்பட்டன."
+          message={autoSelectionNotice || 'இந்தப் பதவிக்கான தேவையான வாக்குகள் தேர்ந்தெடுக்கப்பட்டன.'}
           confirmLabel={screenIndex === positions.length - 1
             ? 'வாக்குகளைச் சமர்ப்பிக்கவும்'
             : 'அடுத்த பதவிக்கு வாக்களிக்க இங்கே தொடவும்'}
           showHand
-          onDismiss={() => setConfirmingPositionComplete(false)}
+          onDismiss={() => {
+            if (autoSelectionNotice) return
+            setConfirmingPositionComplete(false)
+          }}
           onConfirm={confirmPositionComplete}
         />
       ) : null}

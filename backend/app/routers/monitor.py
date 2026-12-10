@@ -28,6 +28,7 @@ from app.schemas.systems import BoothAssignmentRequest
 from app.services.booth_events import (
     assignment_invalidated_event,
     ballot_ready_event,
+    get_connected_system_ids,
     publish as publish_booth_event,
 )
 from app.services.monitor_events import publish as publish_monitor_event
@@ -38,7 +39,7 @@ from app.settings import settings
 
 
 router = APIRouter(prefix="/monitor", tags=["booth operations"])
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 
 
 async def _monitor_staff_from_token(raw_token: str, session: AsyncSession) -> StaffUserRecord:
@@ -103,11 +104,9 @@ async def monitor_websocket(websocket: WebSocket) -> None:
     client = websocket.client
     client_identity = f"{client.host}:{client.port}" if client else "unknown"
     await websocket.accept()
-    logger.info(
-        "Monitor WebSocket accepted: connection_id=%s client=%s",
-        connection_id,
-        client_identity,
-    )
+    officer: StaffUserRecord | None = None
+    election_id: int | None = None
+    connected_terminal_ids: list[int] = []
     session: AsyncSession | None = None
     heartbeat_task: asyncio.Task[None] | None = None
     registered = False
@@ -115,9 +114,23 @@ async def monitor_websocket(websocket: WebSocket) -> None:
         try:
             auth_message = await asyncio.wait_for(websocket.receive_json(), timeout=10)
         except (asyncio.TimeoutError, ValueError, TypeError):
+            logger.warning(
+                "Monitor WebSocket authentication rejected: connection_id=%s reason=authentication_timeout_or_invalid_json client=%s",
+                connection_id,
+                client_identity,
+            )
             await websocket.close(code=1008, reason="Authentication required")
             return
-        if auth_message.get("type") != "AUTHENTICATE" or not isinstance(auth_message.get("access_token"), str):
+        if (
+            not isinstance(auth_message, dict)
+            or auth_message.get("type") != "AUTHENTICATE"
+            or not isinstance(auth_message.get("access_token"), str)
+        ):
+            logger.warning(
+                "Monitor WebSocket authentication rejected: connection_id=%s reason=invalid_authentication_message client=%s",
+                connection_id,
+                client_identity,
+            )
             await websocket.close(code=1008, reason="Invalid authentication message")
             return
 
@@ -125,24 +138,45 @@ async def monitor_websocket(websocket: WebSocket) -> None:
         try:
             officer = await _monitor_staff_from_token(auth_message["access_token"], session)
             election = await _get_open_election(session)
+            election_id = election.id
             booths = await _managed_booths(officer, election.id, session)
-        except HTTPException:
+        except HTTPException as exc:
+            logger.warning(
+                "Monitor WebSocket authentication rejected: connection_id=%s reason=staff_or_election_authentication_failed http_status=%s client=%s",
+                connection_id,
+                exc.status_code,
+                client_identity,
+            )
             await websocket.close(code=1008, reason="Monitor authentication failed")
             return
         if not booths:
+            logger.warning(
+                "Monitor WebSocket authentication rejected: connection_id=%s staff_id=%s username=%s role=%s election_id=%s reason=no_assigned_booth client=%s",
+                connection_id,
+                officer.id,
+                officer.username,
+                officer.role.value if isinstance(officer.role, StaffRole) else officer.role,
+                election_id,
+                client_identity,
+            )
             await websocket.close(code=1008, reason="No booth is assigned")
             return
 
+        assigned_booth_ids = [booth.id for booth in booths]
+        assigned_system_ids = list(await session.scalars(
+            select(VotingSystemRecord.id).where(
+                VotingSystemRecord.election_id == election.id,
+                VotingSystemRecord.monitor_desk_id.in_(assigned_booth_ids),
+                VotingSystemRecord.is_active.is_(True),
+            )
+        ))
+        connected_terminal_ids = await get_connected_system_ids(assigned_system_ids)
         await register_monitor_socket(websocket)
         registered = True
         logger.info(
-            "Monitor WebSocket authenticated: connection_id=%s staff_id=%s role=%s desk_numbers=%s election_id=%s client=%s",
-            connection_id,
-            officer.id,
-            officer.role.value if isinstance(officer.role, StaffRole) else officer.role,
-            [booth.desk_no for booth in booths],
-            election.id,
-            client_identity,
+            "Monitor WebSocket authenticated: username=%s connected_terminal_ids=%s",
+            officer.username,
+            connected_terminal_ids,
         )
         await websocket.send_json({"type": "CONNECTED", "election_id": election.id})
 
@@ -175,11 +209,6 @@ async def monitor_websocket(websocket: WebSocket) -> None:
             await asyncio.gather(heartbeat_task, return_exceptions=True)
         if registered:
             await unregister_monitor_socket(websocket)
-            logger.info(
-                "Monitor WebSocket closed: connection_id=%s client=%s",
-                connection_id,
-                client_identity,
-            )
         if session is not None:
             await session.close()
 
