@@ -192,6 +192,23 @@ async def initialize_database() -> None:
         await connection.execute(text("ALTER TABLE elections ADD COLUMN IF NOT EXISTS start_time TIMESTAMPTZ"))
         await connection.execute(text("ALTER TABLE elections ADD COLUMN IF NOT EXISTS end_time TIMESTAMPTZ"))
         await connection.execute(text(
+            "ALTER TABLE elections ADD COLUMN IF NOT EXISTS position_count SMALLINT NOT NULL DEFAULT 7"
+        ))
+        await connection.execute(text(
+            """
+            DO $$ BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'ck_elections_position_count_positive'
+                      AND conrelid = 'elections'::regclass
+                ) THEN
+                    ALTER TABLE elections
+                    ADD CONSTRAINT ck_elections_position_count_positive CHECK (position_count > 0);
+                END IF;
+            END $$;
+            """
+        ))
+        await connection.execute(text(
             """
             DO $$ BEGIN
                 IF EXISTS (

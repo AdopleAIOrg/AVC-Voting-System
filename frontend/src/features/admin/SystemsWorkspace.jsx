@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import { formatIstDateTime } from '../../utils/dateTime.js'
@@ -76,6 +77,7 @@ export default function SystemsWorkspace() {
   const [newlyRegistered, setNewlyRegistered] = useState([])
   const [copiedSystemId, setCopiedSystemId] = useState(null)
   const [actionError, setActionError] = useState('')
+  const [confirmation, setConfirmation] = useState(null)
   const [isSetupOpen, setIsSetupOpen] = useState(false)
   const [expandedBoothId, setExpandedBoothId] = useState(null)
   const [boothPage, setBoothPage] = useState(1)
@@ -269,10 +271,12 @@ export default function SystemsWorkspace() {
             className="button button-secondary figma-systems-export-button"
             disabled={!canIssueDeviceToken || !systemQuery.data?.system_count || exportTokensMutation.isPending}
             onClick={() => {
-              const confirmed = window.confirm(
-                'This will download the stable permanent tokens for every system. Tokens created by the earlier random-token version may change once; subsequent downloads will contain the same values. Continue?',
-              )
-              if (confirmed) exportTokensMutation.mutate(electionId)
+              setConfirmation({
+                title: 'Download permanent system tokens?',
+                message: 'This will download the stable permanent tokens for every system. Tokens created by the earlier random-token version may change once; subsequent downloads will contain the same values. Continue?',
+                confirmLabel: 'Continue',
+                onConfirm: () => exportTokensMutation.mutate(electionId),
+              })
             }}
             type="button"
           >
@@ -417,13 +421,16 @@ export default function SystemsWorkspace() {
                               className="button button-secondary systems-rotate-token-button"
                               disabled={!canIssueDeviceToken || !system.is_active || system.status === 'OCCUPIED' || systemTokenMutation.isPending}
                               onClick={() => {
-                                const confirmed = window.confirm(
-                                  `Get the stable permanent token for ${system.name}? A token from the earlier random-token version may be replaced. Save this token for the terminal.`,
-                                )
-                                if (!confirmed) return
-                                setActionError('')
-                                setNewlyRegistered([])
-                                systemTokenMutation.mutate(system.id)
+                                setConfirmation({
+                                  title: 'Get permanent system token?',
+                                  message: `Get the stable permanent token for ${system.name}? A token from the earlier random-token version may be replaced. Save this token for the terminal.`,
+                                  confirmLabel: 'Get token',
+                                  onConfirm: () => {
+                                    setActionError('')
+                                    setNewlyRegistered([])
+                                    systemTokenMutation.mutate(system.id)
+                                  },
+                                })
                               }}
                               type="button"
                             >
@@ -454,6 +461,18 @@ export default function SystemsWorkspace() {
       {systemStatusMutation.isError ? <p className="form-error" role="alert">{systemStatusMutation.error.message}</p> : null}
       {systemTokenMutation.isError ? <p className="form-error" role="alert">{systemTokenMutation.error.message}</p> : null}
       </section>
+      <ConfirmDialog
+        cancelLabel="Cancel"
+        confirmLabel={confirmation?.confirmLabel}
+        isOpen={Boolean(confirmation)}
+        message={confirmation?.message}
+        onCancel={() => setConfirmation(null)}
+        onConfirm={() => {
+          confirmation?.onConfirm()
+          setConfirmation(null)
+        }}
+        title={confirmation?.title}
+      />
     </div>
   )
 }

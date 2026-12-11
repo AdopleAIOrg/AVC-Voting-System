@@ -7,7 +7,7 @@ import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
 import { formatIstTime } from '../../utils/dateTime.js'
 
-const ENTRY_LOG_PAGE_SIZE = 8
+const ENTRY_LOG_PAGE_SIZE = 10
 
 function canUndo(voter, now) {
   if (voter?.status !== 'ENTERED' || !voter.entered_at) return false
@@ -138,21 +138,23 @@ export default function EntryHome() {
 
           <form className="entry-search-form" onSubmit={handleSearch}>
             <label className="form-field" htmlFor="entry-serial">
-              <span>{t('entry.serialLabel')}</span>
-              <input
-                autoComplete="off"
-                autoCapitalize="characters"
-                id="entry-serial"
-                disabled={markMutation.isPending}
-                maxLength={20}
-                onChange={(event) => handleSerialChange(event.target.value)}
-                placeholder={t('entry.serialPlaceholder')}
-                ref={inputRef}
-                required
-                value={serial}
-              />
+              <span>{t('entry.voterNumberInputLabel')}</span>
+              <span className="voter-search-control">
+                <input
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  id="entry-serial"
+                  disabled={markMutation.isPending}
+                  maxLength={20}
+                  onChange={(event) => handleSerialChange(event.target.value)}
+                  placeholder={t('entry.serialPlaceholder')}
+                  ref={inputRef}
+                  required
+                  value={serial}
+                />
+              </span>
             </label>
-            <button className="button button-primary entry-search-button" disabled={busy || !serial.trim()} type="submit">
+            <button className="button button-primary voter-search-button entry-search-button" disabled={busy || !serial.trim()} type="submit">
               {searchMutation.isPending ? t('entry.searching') : markMutation.isPending ? t('entry.marking') : voter?.status === 'ELIGIBLE' && searchedSerial.toLocaleLowerCase() === serial.trim().toLocaleLowerCase() ? t('entry.markButton') : t('entry.searchButton')}
             </button>
           </form>
@@ -165,12 +167,12 @@ export default function EntryHome() {
               <div className="entry-voter-heading">
                 <div className="entry-voter-identity">
                   <div className="entry-voter-serial-block">
-                    <span>Serial number</span>
+                    <span>{t('entry.voterNoLabel')}</span>
                     <strong>{voter.serial_no}</strong>
                   </div>
                   <h3>{voter.name}</h3>
                   <StatusBadge tone={voter.status === 'ELIGIBLE' ? 'success' : voter.status === 'VOTED' ? 'neutral' : 'warning'}>
-                    {voter.status === 'ELIGIBLE' ? t('entry.readyToEnter') : voter.status === 'ENTERED' ? t('entry.alreadyEntered') : voter.status === 'VOTED' ? t('entry.alreadyVoted') : t('entry.atBooth')}
+                    {voter.status === 'ELIGIBLE' ? t('entry.readyToEnter') : voter.status === 'ENTERED' ? t('entry.alreadyEntered') : voter.status === 'VOTED' ? t('entry.votedStatus') : t('entry.atBooth')}
                   </StatusBadge>
                 </div>
                 <VoterPhoto className="entry-voter-photo" name={voter.name} photo={voter.photo} />
@@ -209,21 +211,33 @@ export default function EntryHome() {
           ) : null}
           {logQuery.data?.items?.length ? (
             <>
-              <div className="entry-log-list" aria-busy={logQuery.isFetching}>
-                {logQuery.data.items.map((item) => (
-                  <article className="entry-log-row" key={item.id}>
-                    <div className="entry-log-voter">
-                      <span className="entry-serial">{t('entry.voterNumber', { number: item.serial_no })}</span>
-                      <strong>{item.name}</strong>
-                    </div>
-                    <time dateTime={item.entered_at}>{formatIstTime(item.entered_at, true)}</time>
-                    {canUndo(item, now) ? (
-                      <button className="button button-secondary entry-undo-button" disabled={undoMutation.isPending} onClick={() => undoMutation.mutate(item.id)} type="button">
-                        {t('entry.undoButton')}
-                      </button>
-                    ) : <span className="entry-log-status">{item.status === 'VOTED' ? t('entry.alreadyVoted') : item.status === 'BOOTH_ASSIGNED' ? t('entry.atBooth') : t('entry.enteredStatus')}</span>}
-                  </article>
-                ))}
+              <div className="entry-log-table-wrap" aria-busy={logQuery.isFetching}>
+                <table className="entry-log-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('entry.voterNoLabel')}</th>
+                      <th scope="col">{t('entry.recentTableName')}</th>
+                      <th scope="col">{t('entry.recentTableTime')}</th>
+                      <th scope="col">{t('entry.recentTableStatus')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {logQuery.data.items.map((item) => (
+                      <tr key={item.id}>
+                        <td className="entry-log-table-serial">{item.serial_no}</td>
+                        <td className="entry-log-table-name">{item.name}</td>
+                        <td><time dateTime={item.entered_at}>{formatIstTime(item.entered_at, true)}</time></td>
+                        <td>
+                          {canUndo(item, now) ? (
+                            <button className="button button-secondary entry-undo-button" disabled={undoMutation.isPending} onClick={() => undoMutation.mutate(item.id)} type="button">
+                              {t('entry.undoButton')}
+                            </button>
+                          ) : <span className="entry-log-status">{item.status === 'VOTED' ? t('entry.votedStatus') : item.status === 'BOOTH_ASSIGNED' ? t('entry.atBooth') : t('entry.enteredStatus')}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
               {logTotalPages > 1 ? (
                 <nav className="entry-pagination" aria-label="Entry history pagination">

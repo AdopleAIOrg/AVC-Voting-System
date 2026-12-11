@@ -115,7 +115,11 @@ async def _election_readiness(
         for position in sorted(positions, key=lambda item: (item.display_order, item.id))
     ]
     checks = {
-        "positions": {"ready": len(positions) == 7, "actual": len(positions), "expected": 7},
+        "positions": {
+            "ready": len(positions) == election.position_count,
+            "actual": len(positions),
+            "expected": election.position_count,
+        },
         "ballot_total": {
             "ready": max_choices == election.ballot_total,
             "actual": max_choices,
@@ -228,6 +232,7 @@ async def create_election(
         name=payload.name,
         election_date=payload.election_date,
         ballot_total=23,
+        position_count=payload.position_count or 7,
         status="DRAFT",
     )
     session.add(election)
@@ -275,6 +280,22 @@ async def replace_election(
     """Replace the editable details of a draft election."""
     await _lock_election_setup(session)
     election = await _get_draft_election(election_id, session)
+    if payload.position_count is not None:
+        existing_position_count = await session.scalar(
+            select(func.count(PositionRecord.id)).where(PositionRecord.election_id == election.id)
+        ) or 0
+        if payload.position_count < existing_position_count:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "POSITION_COUNT_BELOW_CONFIGURED",
+                    "message": (
+                        f"Position count cannot be reduced below the {existing_position_count} "
+                        "positions already configured."
+                    ),
+                },
+            )
+        election.position_count = payload.position_count
     election.name = payload.name
     election.election_date = payload.election_date
     await session.flush()

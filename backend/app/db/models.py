@@ -82,6 +82,7 @@ class ElectionRecord(Base):
     __tablename__ = "elections"
     __table_args__ = (
         CheckConstraint("ballot_total > 0", name="ck_elections_ballot_total_positive"),
+        CheckConstraint("position_count > 0", name="ck_elections_position_count_positive"),
         CheckConstraint(
             "start_time IS NULL OR end_time IS NULL OR end_time > start_time",
             name="ck_elections_time_range",
@@ -102,6 +103,12 @@ class ElectionRecord(Base):
         nullable=False,
         default=23,
         server_default=text("23"),
+    )
+    position_count: Mapped[int] = mapped_column(
+        SmallInteger,
+        nullable=False,
+        default=7,
+        server_default=text("7"),
     )
     status: Mapped[str] = mapped_column(
         Text,

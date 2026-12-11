@@ -174,7 +174,7 @@ function errorMessage(error) {
     return 'This terminal token is invalid. Enter the voting system token again.'
   }
   if (error?.code === 'BALLOT_CONFIGURATION_INVALID') {
-    return 'This election is not ready. Ask the administrator to configure seven positions and their vote limits.'
+    return 'This election is not ready. Ask the administrator to configure the required positions and their vote limits.'
   }
   return error?.message || 'The voting terminal could not reach the server. Retrying…'
 }
@@ -822,7 +822,7 @@ export default function BoothHome() {
         </div>
         <div className="booth-locked-content">
           <span className="booth-wait-icon" aria-hidden="true"><span /></span>
-          <p className="booth-language-label">தமிழ்</p>
+          {/* <p className="booth-language-label">தமிழ்</p> */}
           <h1>Waiting for voter</h1>
           <p>This screen will open when a booth officer assigns a voter.</p>
           <div className="booth-device-status" role="status">
@@ -860,10 +860,12 @@ export default function BoothHome() {
     )
   }
 
-  if (positions.length !== 7) {
+  if (!Number.isInteger(terminal?.position_count)
+    || terminal.position_count < 1
+    || positions.length !== terminal.position_count) {
     return (
       <main className="booth-voting-screen" onContextMenu={(event) => event.preventDefault()}>
-        <p className="booth-error-banner">This election is not configured with seven voting positions. Please contact the administrator.</p>
+        <p className="booth-error-banner">This election's voting positions do not match its configured position count. Please contact the administrator.</p>
       </main>
     )
   }

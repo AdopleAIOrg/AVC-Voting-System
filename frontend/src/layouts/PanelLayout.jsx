@@ -143,7 +143,7 @@ export default function PanelLayout() {
   }
 
   return (
-    <div className={`staff-app-shell ${isSidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${isAdminDesignedPage ? 'is-admin-dashboard' : ''} ${isAdminTheme ? 'is-admin-theme' : ''} ${isAdminElection ? 'is-admin-election' : ''}`}>
+    <div className={`staff-app-shell ${isSidebarCollapsed ? 'is-sidebar-collapsed' : ''} ${isAdminDesignedPage ? 'is-admin-dashboard' : ''} ${isAdminTheme ? 'is-admin-theme' : ''} ${isAdminElection ? 'is-admin-election' : ''} ${isBoothStaff ? 'is-monitor-board' : ''}`}>
       {isNavigationOpen ? (
         <button
           className="mobile-nav-backdrop"
@@ -218,7 +218,7 @@ export default function PanelLayout() {
             <span className="profile-avatar">{isAdminTheme ? <img src={profileCircle} alt="" /> : null}<b>{initials(user)}</b></span>
             <span className="profile-copy">
               <strong>{displayName}</strong>
-              <small>{getRoleLabel(user?.role)}</small>
+              <small>{getRoleLabel(user?.role)}</small> 
             </span>
             <button
               className="icon-button signout-icon"

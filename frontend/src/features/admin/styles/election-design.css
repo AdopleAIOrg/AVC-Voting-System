@@ -520,3 +520,696 @@
     font-size: 12px;
   }
 }
+
+/* Election Setup overview follows the two-column details layout. */
+.is-admin-election .election-setup-card {
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  gap: 20px;
+}
+
+.is-admin-election .election-setup-heading,
+.is-admin-election .election-overview,
+.is-admin-election .election-readiness,
+.is-admin-election .election-status-actions {
+  grid-column: 1;
+  grid-row: auto;
+}
+
+.is-admin-election .election-overview {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+}
+
+.is-admin-election .election-overview-main {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 26px;
+  padding: 6px 0 8px 8px;
+}
+
+.is-admin-election .election-picker-row,
+.is-admin-election .election-name-display {
+  margin: 0;
+}
+
+.is-admin-election .election-picker-row .form-field {
+  width: 100%;
+}
+
+.is-admin-election .election-meta-grid {
+  grid-column: auto;
+  grid-row: auto;
+  align-self: stretch;
+  margin: 0;
+  padding-left: 21px;
+  border-left: 1px solid #d9e4f5;
+}
+
+.is-admin-election .election-meta-grid > div {
+  min-height: 64px;
+}
+
+.is-admin-election .election-readiness {
+  margin-top: 0;
+}
+
+.is-admin-election .election-status-actions {
+  margin-top: 0;
+}
+
+@media (width <= 900px) {
+  .is-admin-election .election-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .is-admin-election .election-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    padding: 18px 0 0;
+    border-top: 1px solid #d9e4f5;
+    border-left: 0;
+  }
+}
+
+@media (width <= 560px) {
+  .is-admin-election .election-overview-main {
+    gap: 18px;
+    padding: 0;
+  }
+
+  .is-admin-election .election-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Election create and edit dialogs */
+.election-modal-backdrop {
+  position: fixed;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(8 24 52 / 48%);
+  inset: 0;
+  backdrop-filter: blur(3px);
+}
+
+.election-modal {
+  width: min(100%, 600px);
+  max-height: min(760px, calc(100dvh - 48px));
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid #d7e3f5;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 72px rgb(7 24 71 / 24%);
+  color: #071847;
+}
+
+.election-modal-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #d9e4f5;
+}
+
+.election-modal-kicker {
+  color: #526b93;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.election-modal-heading h2 {
+  margin: 6px 0 0;
+  color: #071847;
+  font-size: 25px;
+  line-height: 1.25;
+}
+
+.election-modal-heading p {
+  margin: 7px 0 0;
+  color: #526b93;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.election-modal-close {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid #d9e4f5;
+  border-radius: 10px;
+  background: #f5f8ff;
+  color: #31496d;
+  cursor: pointer;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.election-modal-form {
+  display: grid;
+  max-width: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+}
+
+.election-modal-form .form-field {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: #071847;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.election-modal-form .form-field:first-child,
+.election-modal-form > .form-error,
+.election-modal-form > .election-save-success,
+.election-modal-actions {
+  grid-column: 1 / -1;
+}
+
+.election-modal-form .form-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 13px;
+  border: 1px solid #cbdaf2;
+  border-radius: 9px;
+  background: #fff;
+  color: #071847;
+  font: inherit;
+  font-size: 15px;
+}
+
+.election-modal-form .form-field input:focus {
+  border-color: #1763e8;
+  outline: 3px solid rgb(23 99 232 / 14%);
+}
+
+.election-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 5px;
+  padding-top: 18px;
+  border-top: 1px solid #e4ebf6;
+}
+
+.election-modal-actions .button {
+  min-height: 42px;
+  padding: 0 17px;
+  border: 1px solid #d1def0;
+  border-radius: 9px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.election-modal-actions .button-secondary {
+  background: #fff;
+  color: #18345c;
+}
+
+.election-modal-actions .button-primary {
+  border-color: #0756dc;
+  background: #0756dc;
+  color: #fff;
+}
+
+.election-modal-actions .button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+@media (width <= 600px) {
+  .election-modal-backdrop {
+    align-items: end;
+    padding: 12px;
+  }
+
+  .election-modal {
+    max-height: calc(100dvh - 24px);
+    padding: 21px 18px;
+    border-radius: 16px;
+  }
+
+  .election-modal-heading h2 {
+    font-size: 22px;
+  }
+
+  .election-modal-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .election-modal-form .form-field,
+  .election-modal-form .form-field:first-child,
+  .election-modal-form > .form-error,
+  .election-modal-form > .election-save-success,
+  .election-modal-actions {
+    grid-column: 1;
+  }
+
+  .election-modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Screenshot-led Election Setup overview. The title keeps the admin page's
+   light surface; layout, actions, selector and metric cards carry the design. */
+.is-admin-election .election-setup-card {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 20px 18px;
+  border: 1px solid #d4e1f4;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(28 66 122 / 8%);
+}
+
+.is-admin-election .election-setup-heading {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 -20px;
+  padding: 11px 20px;
+  border-bottom: 1px solid #dce6f5;
+  background: #f8fbff;
+}
+
+.is-admin-election .election-heading-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+}
+
+.is-admin-election .election-heading-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #1269f4, #0649bf);
+  color: #fff;
+}
+
+.is-admin-election .election-heading-icon svg {
+  width: 31px;
+  height: 31px;
+}
+
+.is-admin-election .election-heading-divider {
+  width: 2px;
+  height: 36px;
+  flex: 0 0 2px;
+  background: #cfdbef;
+}
+
+.is-admin-election .election-setup-heading h2 {
+  overflow-wrap: anywhere;
+  color: #071847;
+  font-size: clamp(22px, 1.8vw, 30px);
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.is-admin-election .election-setup-heading-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 9px;
+}
+
+.is-admin-election .election-header-button {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.is-admin-election .election-header-button svg {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+}
+
+.is-admin-election .election-header-button.button-secondary svg {
+  color: #0756d9;
+}
+
+.is-admin-election .election-picker-band {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 13px 16px 15px;
+  border-radius: 14px;
+  background: #edf4ff;
+}
+
+.is-admin-election .election-picker-band .form-field {
+  position: relative;
+  display: grid;
+  width: 100%;
+  gap: 7px;
+  color: #071847;
+  font-size: clamp(15px, 1.15vw, 18px);
+  font-weight: 700;
+}
+
+.is-admin-election .election-picker-band .form-field b {
+  color: #e3333e;
+}
+
+.is-admin-election .election-picker-band .election-picker-select {
+  min-height: 54px;
+  padding: 0 46px 0 15px;
+  border: 2px solid #b9cbed;
+  border-radius: 10px;
+  background: #fff;
+  color: #0a1b45;
+  font-size: clamp(15px, 1.25vw, 20px);
+  font-weight: 650;
+}
+
+.is-admin-election .election-picker-band .election-picker-select:focus {
+  border-color: #1763e8;
+  outline: 3px solid rgb(23 99 232 / 13%);
+}
+
+.is-admin-election .election-picker-band .election-picker-chevron {
+  right: 15px;
+  bottom: 15px;
+  width: 22px;
+  height: 22px;
+}
+
+.is-admin-election .election-meta-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 150px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  overflow: hidden;
+  padding: 14px 11px 13px;
+  border: 1.5px solid #cbdaf1;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #fff 35%, #fbfdff 100%);
+  box-shadow: 0 2px 5px rgb(29 65 118 / 6%);
+  text-align: center;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card::before,
+.is-admin-election .election-meta-grid > .election-meta-card::after {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 48%;
+  height: 42px;
+  content: '';
+  pointer-events: none;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card::before {
+  background: #eaf2ff;
+  clip-path: polygon(25% 100%, 48% 60%, 70% 24%, 100% 0, 100% 100%);
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card::after {
+  width: 34%;
+  height: 30px;
+  background: #dceaff;
+  clip-path: polygon(10% 100%, 48% 52%, 76% 18%, 100% 0, 100% 100%);
+}
+
+.is-admin-election .election-meta-heading {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+}
+
+.is-admin-election .election-meta-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: #e8f1ff;
+  color: #0752c8;
+}
+
+.is-admin-election .election-meta-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.is-admin-election .election-meta-heading dt {
+  min-width: 0;
+  color: #091b47;
+  font-size: clamp(14px, 1.1vw, 19px);
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card > .election-meta-value {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: #e9effa;
+  color: #0a1b45;
+  font-size: clamp(14px, 1.1vw, 18px);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card > .election-meta-value-count {
+  min-height: 0;
+  padding: 0 8px;
+  background: transparent;
+  color: #0860e7;
+  font-size: clamp(34px, 3.2vw, 48px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card:nth-child(3) > .election-meta-value {
+  font-size: clamp(14px, 1.1vw, 18px);
+  font-weight: 700;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card .election-status-pill {
+  min-height: 40px;
+  padding: 4px 13px;
+  border: 0;
+  background: #ffe9a8;
+  color: #5d4600;
+  font-size: clamp(14px, 1.1vw, 18px);
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card .election-status-pill.is-open {
+  background: #def5e5;
+  color: #176d37;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card .election-status-pill-draft {
+  background: #ffe9a8;
+  color: #5d4600;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card .election-status-pill-none {
+  background: #e9effa;
+  color: #405679;
+}
+
+.is-admin-election .election-meta-grid > .election-meta-card .election-status-pill i {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+}
+
+.is-admin-election .election-empty-note {
+  margin: -8px 0 0;
+}
+
+@media (width <= 1350px) {
+  .is-admin-election .election-meta-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 760px) {
+  .is-admin-election .election-setup-card {
+    gap: 16px;
+    padding: 0 16px 18px;
+    border-radius: 18px;
+  }
+
+  .is-admin-election .election-setup-heading {
+    min-height: 76px;
+    flex-wrap: wrap;
+    margin: 0 -16px;
+    padding: 13px 16px;
+  }
+
+  .is-admin-election .election-heading-title {
+    gap: 11px;
+  }
+
+  .is-admin-election .election-heading-icon {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+    border-radius: 12px;
+  }
+
+  .is-admin-election .election-heading-icon svg {
+    width: 29px;
+    height: 29px;
+  }
+
+  .is-admin-election .election-heading-divider {
+    height: 34px;
+  }
+
+  .is-admin-election .election-setup-heading-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .is-admin-election .election-header-button {
+    min-width: 0;
+    min-height: 46px;
+    flex: 1 1 0;
+    gap: 6px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+
+  .is-admin-election .election-picker-band {
+    padding: 14px;
+  }
+
+  .is-admin-election .election-picker-band .election-picker-select {
+    min-height: 54px;
+  }
+
+  .is-admin-election .election-picker-band .election-picker-chevron {
+    bottom: 15px;
+  }
+
+  .is-admin-election .election-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .is-admin-election .election-meta-grid > .election-meta-card {
+    min-height: 152px;
+    gap: 11px;
+    padding: 14px 10px;
+    border-radius: 15px;
+  }
+
+  .is-admin-election .election-meta-heading {
+    gap: 8px;
+  }
+
+  .is-admin-election .election-meta-icon {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+    border-radius: 12px;
+  }
+
+  .is-admin-election .election-meta-icon svg {
+    width: 29px;
+    height: 29px;
+  }
+
+  .is-admin-election .election-meta-heading dt {
+    font-size: 15px;
+  }
+
+  .is-admin-election .election-picker-band .form-field {
+    font-size: 16px;
+  }
+}
+
+@media (width <= 460px) {
+  .is-admin-election .election-setup-heading-actions {
+    flex-wrap: wrap;
+  }
+
+  .is-admin-election .election-header-button {
+    flex-basis: 100%;
+  }
+
+  .is-admin-election .election-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .is-admin-election .election-meta-grid > .election-meta-card {
+    min-height: 126px;
+    align-items: flex-start;
+    padding: 13px 15px;
+    text-align: left;
+  }
+
+  .is-admin-election .election-meta-grid > .election-meta-card > .election-meta-value {
+    align-self: flex-end;
+    margin-top: -2px;
+  }
+}

@@ -7,7 +7,8 @@ import { monitorApi } from '../../api/monitorApi.js'
 import StatusBadge from '../../components/ui/StatusBadge.jsx'
 import VoterPhoto from '../../components/ui/VoterPhoto.jsx'
 import { useAuthStore } from '../../stores/authStore.js'
-import { formatIstTime } from '../../utils/dateTime.js'
+import dropdownChevron from './assets/dropdown-chevron.svg'
+import searchActionIcon from './assets/search-action.svg'
 
 const BOARD_RECOVERY_INTERVAL = 15_000
 const BOARD_RECOVERY_JITTER = 3_000
@@ -180,6 +181,7 @@ export default function MonitorHome() {
   const [lookupSerial, setLookupSerial] = useState('')
   const [selectedVoter, setSelectedVoter] = useState(null)
   const [selectedSystemId, setSelectedSystemId] = useState('')
+  const [systemPendingReset, setSystemPendingReset] = useState(null)
   const [notice, setNotice] = useState('')
   const [monitorSocketConnected, setMonitorSocketConnected] = useState(false)
   const [monitorSocketAuthFailed, setMonitorSocketAuthFailed] = useState(false)
@@ -293,6 +295,7 @@ export default function MonitorHome() {
     mutationFn: monitorApi.resetSystem,
     onSuccess: () => {
       setNotice(t('monitor.resetSuccess'))
+      setSystemPendingReset(null)
       if (!monitorSocketConnectedRef.current) scheduleBoardRefresh()
     },
     onError: scheduleBoardRefresh,
@@ -303,6 +306,12 @@ export default function MonitorHome() {
   }, [])
 
   const booths = boardQuery.data?.booths ?? []
+  const lookupVoter = lookupMutation.data?.voter ?? null
+  const lookupVoterSystem = lookupVoter
+    ? booths.flatMap((booth) => booth.systems.map((system) => ({ ...system, booth_no: booth.booth_no })))
+      .find((system) => String(system.current_voter_id ?? system.voter?.id ?? '') === String(lookupVoter.id)
+        || String(system.voter?.serial_no ?? '') === String(lookupVoter.serial_no)) ?? null
+    : null
   const availableSystems = useMemo(
     () => booths.flatMap((booth) => booth.systems
       .filter((system) => system.is_active && system.status === 'FREE' && !system.current_voter_id)
@@ -341,14 +350,20 @@ export default function MonitorHome() {
   }
 
   function handleReset(system) {
-    const confirmation = t('monitor.resetConfirm', {
-      voter: system.voter?.name ?? '',
-      system: system.system_no,
-    })
-    if (window.confirm(confirmation)) {
-      setNotice('')
-      resetMutation.mutate(system.id)
-    }
+    resetMutation.reset()
+    setNotice('')
+    setSystemPendingReset(system)
+  }
+
+  function confirmSystemReset() {
+    if (!systemPendingReset || resetMutation.isPending) return
+    resetMutation.mutate(systemPendingReset.id)
+  }
+
+  function closeSystemReset() {
+    if (resetMutation.isPending) return
+    resetMutation.reset()
+    setSystemPendingReset(null)
   }
 
   return (
@@ -362,17 +377,15 @@ export default function MonitorHome() {
       ) : null}
 
       {boardQuery.data ? (
-        <div className="booth-operations-layout">
-            <section className="booth-operations-card booth-voter-lookup-card" aria-labelledby="booth-voter-lookup-title">
-              <div className="booth-section-heading">
-                <div>
-                  <h2 id="booth-voter-lookup-title">{t('monitor.lookupTitle')}</h2>
-                  <p>{t('monitor.lookupDescription')}</p>
-                </div>
-              </div>
-              <form className="booth-voter-lookup-form" onSubmit={handleVoterLookup}>
-                <label className="form-field" htmlFor="booth-voter-lookup-serial">
-                  <span>{t('entry.serialLabel')}</span>
+        <div className="booth-operations-layout monitor-board-layout">
+          <section className="booth-operations-card booth-voter-lookup-card monitor-lookup-card" aria-labelledby="booth-voter-lookup-title">
+            <div className="booth-section-heading monitor-section-heading">
+              <h2 id="booth-voter-lookup-title">{t('monitor.lookupTitle')}</h2>
+            </div>
+            <form className="booth-voter-lookup-form monitor-voter-lookup-form" onSubmit={handleVoterLookup}>
+              <label className="form-field monitor-serial-field" htmlFor="booth-voter-lookup-serial">
+                <span>{t('entry.serialLabel')}</span>
+                <span className="voter-search-control">
                   <input
                     autoComplete="off"
                     id="booth-voter-lookup-serial"
@@ -382,11 +395,17 @@ export default function MonitorHome() {
                     required
                     value={lookupSerial}
                   />
-                </label>
-                <button className="button button-primary" disabled={lookupMutation.isPending || !lookupSerial.trim()} type="submit">
-                  {lookupMutation.isPending ? t('entry.searching') : t('monitor.lookupSubmit')}
-                </button>
-              </form>
+                </span>
+              </label>
+              <button
+                aria-label={lookupMutation.isPending ? t('entry.searching') : t('monitor.lookupSubmit')}
+                className="button button-primary voter-search-button monitor-search-button"
+                disabled={lookupMutation.isPending || !lookupSerial.trim()}
+                type="submit"
+              >
+                <img alt="" aria-hidden="true" src={searchActionIcon} />
+              </button>
+            </form>
               {lookupMutation.isError ? <p className="form-error booth-lookup-error" role="alert">{lookupMutation.error.message}</p> : null}
               {notice ? <p className="booth-action-success" role="status">{notice}</p> : null}
               {lookupMutation.data?.voter ? (() => {
@@ -400,26 +419,17 @@ export default function MonitorHome() {
                       ? t('entry.alreadyVoted')
                       : t('entry.atBooth')
                 return (
-                  <article className="entry-voter-result booth-lookup-result" aria-live="polite">
+                  <article className="entry-voter-result booth-lookup-result monitor-voter-result" aria-live="polite">
                     <div className="entry-voter-heading">
                       <div className="entry-voter-identity">
-                        <div className="entry-voter- -block">
-                          <span>{t('entry.serialLabel')} : <strong>{voter.serial_no}</strong></span>   
-                        </div>
                         <h3>{voter.name}</h3>
+                        <div className="monitor-voter-serial">
+                          <span>{t('entry.serialLabel')}:</span>
+                          <strong>{voter.serial_no}</strong>
+                        </div>
                         <StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>
                       </div>
-                      <div className="booth-result-photo-actions">
-                        <VoterPhoto className="entry-voter-photo" name={voter.name} photo={voter.photo} />
-                        <button
-                          className="button button-primary booth-assign-result-button"
-                          disabled={voter.status !== 'ENTERED' || !availableSystems.length || assignMutation.isPending}
-                          onClick={() => selectVoter(voter)}
-                          type="button"
-                        >
-                          {t('monitor.assignSystem')}
-                        </button>
-                      </div>
+                      <VoterPhoto className="monitor-voter-photo" name={voter.name} photo={voter.photo} />
                     </div>
                     <dl className="entry-voter-details">
                       {voter.father_husband_name ? <div><dt>{t('entry.fatherHusbandName')}</dt><dd>{voter.father_husband_name}</dd></div> : null}
@@ -430,58 +440,59 @@ export default function MonitorHome() {
                   </article>
                 )
               })() : null}
-            </section>
-          <section className="booth-operations-card booth-systems-card" aria-labelledby="booth-systems-title">
-            <div className="booth-section-heading">
-              <div>
-                <h2 id="booth-systems-title">{t('monitor.systemsTitle')}</h2>
-                <p>{t('monitor.systemsDescription')}</p>
-              </div>
-              <span className="booth-count">{booths.reduce((total, booth) => total + booth.systems.length, 0)}</span>
+          </section>
+          <section className="booth-operations-card booth-systems-card monitor-systems-card" aria-label={t('monitor.systemsTitle')}>
+            <div className="monitor-systems-header">
+              <h2>{t('monitor.systemsTitle')}</h2>
+              <button
+                className="button button-secondary monitor-systems-refresh"
+                disabled={boardQuery.isFetching}
+                onClick={() => boardQuery.refetch()}
+                type="button"
+              >
+                <svg aria-hidden="true" className={boardQuery.isFetching ? 'is-refreshing' : ''} fill="none" viewBox="0 0 20 20">
+                  <path d="M16.2 8A6.5 6.5 0 0 0 4.7 5.4L3 7m0 0V3.8M3 7h3.2M3.8 12a6.5 6.5 0 0 0 11.5 2.6L17 13m0 0v3.2M17 13h-3.2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
+                </svg>
+                <span>{boardQuery.isFetching ? t('monitor.refreshing') : t('monitor.refreshStatus')}</span>
+              </button>
             </div>
-            {resetMutation.isError ? <p className="form-error" role="alert">{resetMutation.error.message}</p> : null}
 
             {!booths.some((booth) => booth.systems.length) ? (
               <p className="booth-empty-state">{t('monitor.noSystems')}</p>
             ) : (
-              <div className="booth-grid">
+              <div className="booth-grid monitor-booth-list">
                 {booths.map((booth) => (
-                  <section className="booth-group" key={booth.id} aria-label={`${t('monitor.booth')} ${booth.booth_no}`}>
-                    <h3>{t('monitor.booth')} {booth.booth_no}</h3>
+                  <section className="booth-group monitor-booth-group" key={booth.id} aria-labelledby={`monitor-booth-${booth.id}-title`}>
+                    <h2 id={`monitor-booth-${booth.id}-title`}>{t('monitor.booth')} {booth.booth_no}</h2>
                     <div className="booth-system-grid">
                       {booth.systems.map((system) => {
                         const state = getSystemState(system)
                         return (
-                          <article className={`booth-system-card is-${state}`} key={system.id}>
-                            <div className="booth-system-heading">
-                              <div>
-                                <span className="booth-system-number">{t('monitor.system')} {system.system_no}</span>
-                                <h4>{system.name || `${t('monitor.system')} ${system.system_no}`}</h4>
-                              </div>
+                          <article className={`booth-system-card monitor-system-card is-${state}`} key={system.id}>
+                            <div className="monitor-system-heading">
+                              <strong>{t('monitor.system')} A{system.system_no}</strong>
                               <StatusBadge tone={getStateTone(state)}>{t(`monitor.state.${state}`)}</StatusBadge>
                             </div>
                             {system.voter ? (
-                              <div className="booth-current-voter">
-                                <span>{t('monitor.currentVoter')}</span>
-                                <strong>{system.voter.name}</strong>
-                                <small>{system.voter.serial_no}</small>
+                              <div className="monitor-system-voter-row">
+                                <div>
+                                  <strong>{system.voter.name}</strong>
+                                  <small>{t('monitor.voterNumber', { serial: system.voter.serial_no })}</small>
+                                </div>
+                                {system.status === 'OCCUPIED' ? (
+                                  <button
+                                    className="button button-secondary booth-reset-button"
+                                    disabled={resetMutation.isPending}
+                                    onClick={() => handleReset(system)}
+                                    type="button"
+                                  >
+                                    {resetMutation.isPending ? t('monitor.resetting') : t('monitor.resetShort')}
+                                  </button>
+                                ) : null}
                               </div>
                             ) : (
                               <p className="booth-system-availability">{state === 'free' ? t('monitor.available') : t('monitor.noActiveSession')}</p>
                             )}
-                            <div className="booth-system-footer">
-                              <span>{system.last_seen_at ? t('monitor.lastSeen', { time: formatIstTime(system.last_seen_at) }) : t('monitor.neverConnected')}</span>
-                              {system.status === 'OCCUPIED' && system.voter ? (
-                                <button
-                                  className="button button-secondary booth-reset-button"
-                                  disabled={resetMutation.isPending}
-                                  onClick={() => handleReset(system)}
-                                  type="button"
-                                >
-                                  {resetMutation.isPending ? t('monitor.resetting') : t('monitor.resetButton')}
-                                </button>
-                              ) : null}
-                            </div>
                           </article>
                         )
                       })}
@@ -490,6 +501,26 @@ export default function MonitorHome() {
                 ))}
               </div>
             )}
+            {lookupVoter ? (
+              <div className="monitor-assigned-system">
+                <div className="monitor-assigned-system-label">
+                  <strong>{t('monitor.assignedSystem')}</strong>
+                  <span>{t('monitor.voterNumber', { serial: lookupVoter.serial_no })}</span>
+                </div>
+                <button
+                  className="monitor-assigned-system-trigger"
+                  disabled={Boolean(lookupVoterSystem) || lookupVoter.status !== 'ENTERED' || !availableSystems.length || assignMutation.isPending}
+                  onClick={() => selectVoter(lookupVoter)}
+                  type="button"
+                >
+                  <span>{lookupVoterSystem
+                    ? `${t('monitor.system')} A${lookupVoterSystem.system_no} · ${t(`monitor.state.${getSystemState(lookupVoterSystem)}`)}`
+                    : lookupVoter.status === 'ENTERED' ? t('monitor.assignSystem') : t('monitor.noAvailableSystems')}
+                  </span>
+                  <img alt="" aria-hidden="true" src={dropdownChevron} />
+                </button>
+              </div>
+            ) : null}
           </section>
         </div>
       ) : null}
@@ -523,6 +554,45 @@ export default function MonitorHome() {
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      ) : null}
+
+      {systemPendingReset ? (
+        <div
+          className="booth-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeSystemReset()
+          }}
+        >
+          <section className="booth-assign-dialog monitor-reset-dialog" role="alertdialog" aria-modal="true" aria-labelledby="monitor-reset-title" aria-describedby="monitor-reset-description">
+            <h2 id="monitor-reset-title">{t('monitor.resetTitle')}</h2>
+            <p id="monitor-reset-description">
+              {t('monitor.resetConfirm', {
+                voter: systemPendingReset.voter?.name ?? '',
+                system: systemPendingReset.system_no,
+              })}
+            </p>
+            {resetMutation.isError ? <p className="form-error" role="alert">{resetMutation.error.message}</p> : null}
+            <div className="booth-dialog-actions">
+              <button
+                autoFocus
+                className="button button-secondary"
+                disabled={resetMutation.isPending}
+                onClick={closeSystemReset}
+                type="button"
+              >
+                {t('monitor.cancel')}
+              </button>
+              <button
+                className="button button-primary monitor-reset-confirm-button"
+                disabled={resetMutation.isPending}
+                onClick={confirmSystemReset}
+                type="button"
+              >
+                {resetMutation.isPending ? t('monitor.resetting') : t('monitor.resetButton')}
+              </button>
+            </div>
           </section>
         </div>
       ) : null}
