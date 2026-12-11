@@ -4,6 +4,7 @@
 @import './components/brand.css';
 @import './components/language-toggle.css';
 @import './components/forms.css';
+@import './components/confirm-dialog.css';
 @import './components/shared.css';
 @import './components/page-header.css';
 @import './components/status-badge.css';
@@ -22,4 +23,6 @@
 @import '../features/admin/styles/shared.css';
 @import '../features/booth/styles/booth.css';
 @import '../features/entry/styles/entry.css';
+@import '../features/monitor/styles/monitor.css';
+@import './components/voter-search.css';
 

@@ -53,7 +53,7 @@ class BallotSubmission(BaseModel):
 
     idempotency_key: UUID
     assignment_token: str = Field(min_length=32, max_length=200)
-    selections: list[PositionSelection] = Field(min_length=7, max_length=7)
+    selections: list[PositionSelection] = Field(min_length=1, max_length=32767)
 
 
 def _ballot_request_hash(
@@ -239,12 +239,15 @@ async def _ballot_setup(
         .where(PositionRecord.election_id == election.id)
         .order_by(PositionRecord.display_order, PositionRecord.id)
     ))
-    if len(positions) != 7 or sum(position.max_choices for position in positions) != election.ballot_total:
+    if len(positions) != election.position_count or sum(position.max_choices for position in positions) != election.ballot_total:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "code": "BALLOT_CONFIGURATION_INVALID",
-                "message": "This election must have seven positions and position vote limits totaling the election ballot total",
+                "message": (
+                    f"This election must have {election.position_count} positions and "
+                    "position vote limits totaling the election ballot total"
+                ),
             },
         )
 
@@ -328,7 +331,7 @@ async def get_terminal_session(
             "gender": voter.gender,
             "photo": voter.photo,
         },
-        "position_count": len(positions),
+        "position_count": election.position_count,
         "positions": positions,
     }
 
@@ -418,10 +421,17 @@ async def submit_terminal_ballot(
         .order_by(PositionRecord.display_order, PositionRecord.id)
     ))
     selected_position_ids = [selection.position_id for selection in payload.selections]
-    if len(positions) != 7 or len(set(selected_position_ids)) != 7:
+    if (
+        len(positions) != election.position_count
+        or len(payload.selections) != election.position_count
+        or len(set(selected_position_ids)) != election.position_count
+    ):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "INVALID_POSITION_SELECTIONS", "message": "Submit one selection for each of the seven positions"},
+            detail={
+                "code": "INVALID_POSITION_SELECTIONS",
+                "message": f"Submit one selection for each of the {election.position_count} positions",
+            },
         )
     positions_by_id = {position.id: position for position in positions}
     if set(selected_position_ids) != set(positions_by_id):

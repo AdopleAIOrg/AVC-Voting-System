@@ -10,6 +10,7 @@ class ElectionWriteRequest(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     election_date: date
+    position_count: int | None = Field(default=None, ge=1, le=23)
 
     @field_validator("name")
     @classmethod
@@ -42,6 +43,7 @@ class ElectionSetupResponse(BaseModel):
     start_time: datetime | None
     end_time: datetime | None
     ballot_total: int
+    position_count: int
     status: str
 
 
@@ -52,6 +54,7 @@ class ElectionOptionResponse(BaseModel):
     name: str
     status: str
     election_date: date
+    position_count: int
     start_time: datetime | None
     end_time: datetime | None
 

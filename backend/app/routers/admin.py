@@ -99,7 +99,7 @@ async def add_position(
     )
     used_orders = set(existing)
     display_order = next(
-        (slot for slot in range(1, 8) if slot not in used_orders),
+        (slot for slot in range(1, election.position_count + 1) if slot not in used_orders),
         None,
     )
     if display_order is None:
@@ -107,7 +107,7 @@ async def add_position(
             status_code=status.HTTP_409_CONFLICT,
             detail={
                 "code": "POSITION_LIMIT_REACHED",
-                "message": "This election already has all seven positions",
+                "message": f"This election already has all {election.position_count} configured positions",
             },
         )
 

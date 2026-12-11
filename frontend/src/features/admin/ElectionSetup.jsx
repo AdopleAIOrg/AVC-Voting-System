@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { adminApi } from '../../api/adminApi.js'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx'
 import { formatIstDateTime } from '../../utils/dateTime.js'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 import electionChevron from './assets/election/chevron.svg'
-import openStatusDot from './assets/election/status-dot.svg'
 
 function formatTimestamp(value) {
   if (!value) return 'Not recorded'
@@ -32,14 +33,32 @@ function electionTimer(election, now) {
   return election.status === 'OPEN' ? `Elapsed ${duration}` : `Duration ${duration}`
 }
 
+function ElectionMetricIcon({ name }) {
+  const iconPaths = {
+    positions: <><circle cx="12" cy="7" r="3.2" /><circle cx="5" cy="10" r="2.2" /><circle cx="19" cy="10" r="2.2" /><path d="M5 20v-1.4a7 7 0 0 1 14 0V20M1.8 19v-1.2a4 4 0 0 1 3-3.9M22.2 19v-1.2a4 4 0 0 0-3-3.9" /></>,
+    started: <><rect x="3.5" y="5" width="17" height="16" rx="2" /><path d="M7.5 2.8v4.4M16.5 2.8v4.4M3.5 9.5h17M8 13h.1M12 13h.1M16 13h.1M8 17h.1M12 17h.1" /></>,
+    ended: <><rect x="3.5" y="4.5" width="17" height="17" rx="2" /><path d="M7.5 2.5v4M16.5 2.5v4M3.5 9h17" /><circle cx="17.2" cy="17.2" r="4.2" /><path d="m15.5 17.2 1.2 1.2 2.2-2.5" /></>,
+    timer: <><circle cx="12" cy="13" r="8.5" /><path d="M9 2.5h6M12 4.5v2M12 13l3.5-3M12 13V8" /></>,
+    status: <><path d="M5 22V3M6 4h13l-2.5 4L19 12H6" /></>,
+  }
+
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8">{iconPaths[name]}</g>
+    </svg>
+  )
+}
+
 export default function ElectionSetup() {
   const queryClient = useQueryClient()
   const [isCreating, setIsCreating] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [name, setName] = useState('')
   const [electionDate, setElectionDate] = useState('')
+  const [positionCount, setPositionCount] = useState('7')
   const [serversConfirmed, setServersConfirmed] = useState(false)
   const [clockNow, setClockNow] = useState(Date.now())
+  const [confirmation, setConfirmation] = useState(null)
 
   const electionsQuery = useQuery({
     queryKey: ['admin', 'elections'],
@@ -60,14 +79,10 @@ export default function ElectionSetup() {
   const election = isCreating ? null : selectedElection
 
   useEffect(() => {
-    if (isCreating) {
-      setName('')
-      setElectionDate('')
-      return
-    }
-    if (isEditing) return
+    if (isCreating || isEditing) return
     setName(selectedElection?.name ?? '')
     setElectionDate(selectedElection?.election_date ?? '')
+    setPositionCount(String(selectedElection?.position_count ?? 7))
   }, [isCreating, isEditing, selectedElection])
 
   useEffect(() => {
@@ -75,6 +90,25 @@ export default function ElectionSetup() {
     const timer = window.setInterval(() => setClockNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [election?.id, election?.start_time, election?.status])
+
+  useEffect(() => {
+    if (!isCreating && !isEditing) return undefined
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsCreating(false)
+        setIsEditing(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isCreating, isEditing])
 
   const saveMutation = useMutation({
     mutationFn: ({ electionId, payload }) => electionId == null
@@ -87,8 +121,12 @@ export default function ElectionSetup() {
       ])
       queryClient.setQueryData(['admin', 'election', String(savedElection.id)], savedElection)
       setSelectedElectionId(String(savedElection.id))
-      if (variables.electionId != null) setIsCreating(false)
-      setIsEditing(false)
+      // Keep the new-election form open after a create response. A successful
+      // update returns to the selected election details.
+      if (variables.electionId != null) {
+        setIsCreating(false)
+        setIsEditing(false)
+      }
       queryClient.invalidateQueries({ queryKey: ['admin', 'election', 'readiness'] })
     },
   })
@@ -150,11 +188,15 @@ export default function ElectionSetup() {
       payload: {
         name: name.trim(),
         election_date: electionDate,
+        position_count: Number(positionCount),
       },
     })
   }
 
   function beginCreate() {
+    setName('')
+    setElectionDate('')
+    setPositionCount('7')
     setIsCreating(true)
     setIsEditing(false)
     setServersConfirmed(false)
@@ -164,6 +206,7 @@ export default function ElectionSetup() {
   function beginEdit() {
     setName(selectedElection?.name ?? '')
     setElectionDate(selectedElection?.election_date ?? '')
+    setPositionCount(String(selectedElection?.position_count ?? 7))
     setIsEditing(true)
     saveMutation.reset()
   }
@@ -179,6 +222,7 @@ export default function ElectionSetup() {
   const hasUnsavedChanges = Boolean(election) && (
     name.trim() !== election.name
     || electionDate !== election.election_date
+    || Number(positionCount) !== election.position_count
   )
   const checkLabels = {
     positions: 'Positions and vote limits are configured',
@@ -193,30 +237,36 @@ export default function ElectionSetup() {
   }
 
   return (
-    <section className={`election-setup-card${isCreating ? ' is-creating' : ''}`} aria-labelledby="election-details-title">
+    <>
+    <section className="election-setup-card" aria-labelledby="election-details-title">
       <div className="election-setup-heading">
-        <div>
+        <div className="election-heading-title">
+          <span className="election-heading-icon" aria-hidden="true">
+            <svg fill="none" viewBox="0 0 40 40">
+              <path d="M8 14h24v19H8zM5 14h30v5H5zM12 12l8-9 8 9M17 14l6-9M15 23h10M20 20v9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+            </svg>
+          </span>
+          <span className="election-heading-divider" aria-hidden="true" />
           <h2 id="election-details-title">Election Details</h2>
         </div>
-        {!isCreating && !isEditing ? (
-          <div className="election-setup-heading-actions">
-            {selectedElection?.status === 'DRAFT' ? (
-              <button className="button button-secondary" onClick={beginEdit} type="button">Update Election</button>
-            ) : null}
-            <button className="button button-primary" onClick={beginCreate} type="button">Create Election</button>
-          </div>
-        ) : (
-          <div className="election-setup-heading-actions">
-            <button className="button button-secondary" onClick={cancelForm} type="button">Cancel</button>
-            <button className="button button-primary" form="election-setup-form" type="submit">{isEditing ? 'Update Election' : 'Create Election'}</button>
-          </div>
-        )}
+        <div className="election-setup-heading-actions">
+          {selectedElection?.status === 'DRAFT' ? (
+            <button className="button button-secondary election-header-button" onClick={beginEdit} type="button">
+              <svg aria-hidden="true" fill="none" viewBox="0 0 24 24"><path d="m4 16.8-.8 4 4-.8L20 7.2 16.8 4 4 16.8ZM14.9 5.9l3.2 3.2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" /></svg>
+              <span>Update Election</span>
+            </button>
+          ) : null}
+          <button className="button button-primary election-header-button" onClick={beginCreate} type="button">
+            <svg aria-hidden="true" fill="none" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="currentColor" strokeLinecap="round" strokeWidth="2.2" /></svg>
+            <span>New Election</span>
+          </button>
+        </div>
       </div>
 
       {!isCreating ? (
-        <div className="election-picker-row">
+        <div className="election-picker-row election-picker-band">
           <label className="form-field" htmlFor="election-picker">
-            <span>Choose Election *</span>
+            <span>Choose Election <b aria-hidden="true">*</b></span>
             <select
               className="election-picker-select"
               disabled={isEditing || elections.length === 0}
@@ -239,39 +289,32 @@ export default function ElectionSetup() {
       {electionDetailsQuery.isError ? (
         <p className="form-error" role="alert">{electionDetailsQuery.error.message}</p>
       ) : null}
-
-      {!isCreating && !isEditing && election ? (
-        <label className="form-field election-name-display" htmlFor="election-name-display">
-          <span>Election Name *</span>
-          <input id="election-name-display" readOnly value={election.name} />
-        </label>
-      ) : null}
-
-      {election ? (
-        <dl className="election-meta-grid">
-          <div><dt>Started At</dt><dd>{formatTimestamp(election.start_time)}</dd></div>
-          <div><dt>Ended At</dt><dd>{election.end_time ? formatTimestamp(election.end_time) : election.status === 'OPEN' ? 'In Progress' : 'Not recorded'}</dd></div>
-          <div><dt>Election Timer</dt><dd aria-live="polite">{electionTimer(election, clockNow)}</dd></div>
-          <div><dt>Current Status</dt><dd><span className={`election-status-pill ${election.status === 'OPEN' ? 'is-open' : ''}`}>{election.status === 'OPEN' ? <img src={openStatusDot} alt="" /> : <i />}{election.status}</span></dd></div>
-        </dl>
-      ) : isCreating ? null : (
+      {!election && !isCreating ? (
         <p className="election-empty-note">Create an election to configure its schedule.</p>
-      )}
-
-      {isCreating || isEditing ? (
-        <form className="election-setup-form" id="election-setup-form" onSubmit={handleSubmit}>
-          <label className="form-field" htmlFor="election-name">
-            <span>Election Name *</span>
-            <input autoComplete="off" id="election-name" maxLength={200} onChange={(event) => setName(event.target.value)} placeholder="Enter the election name" required value={name} />
-          </label>
-          <label className="form-field" htmlFor="election-date">
-            <span>Election Date *</span>
-            <input id="election-date" onChange={(event) => setElectionDate(event.target.value)} required type="date" value={electionDate} />
-          </label>
-          {saveMutation.isError ? <p className="form-error" role="alert">{saveMutation.error.message}</p> : null}
-          {saveMutation.isSuccess ? <p className="election-save-success" role="status">Election saved.</p> : null}
-        </form>
       ) : null}
+
+      <dl className="election-meta-grid">
+        <div className="election-meta-card election-meta-card-positions">
+          <div className="election-meta-heading"><span className="election-meta-icon"><ElectionMetricIcon name="positions" /></span><dt>Positions</dt></div>
+          <dd className="election-meta-value election-meta-value-count">{election?.position_count ?? '—'}</dd>
+        </div>
+        <div className="election-meta-card">
+          <div className="election-meta-heading"><span className="election-meta-icon"><ElectionMetricIcon name="started" /></span><dt>Started At</dt></div>
+          <dd className="election-meta-value">{formatTimestamp(election?.start_time)}</dd>
+        </div>
+        <div className="election-meta-card">
+          <div className="election-meta-heading"><span className="election-meta-icon"><ElectionMetricIcon name="ended" /></span><dt>Ended At</dt></div>
+          <dd className="election-meta-value">{election?.end_time ? formatTimestamp(election.end_time) : election?.status === 'OPEN' ? 'In Progress' : 'Not recorded'}</dd>
+        </div>
+        <div className="election-meta-card">
+          <div className="election-meta-heading"><span className="election-meta-icon"><ElectionMetricIcon name="timer" /></span><dt>Election Timer</dt></div>
+          <dd className="election-meta-value" aria-live="polite">{election ? electionTimer(election, clockNow) : 'Not started'}</dd>
+        </div>
+        <div className="election-meta-card">
+          <div className="election-meta-heading"><span className="election-meta-icon"><ElectionMetricIcon name="status" /></span><dt>Current Status</dt></div>
+          <dd className="election-meta-value"><span className={`election-status-pill election-status-pill-${election?.status?.toLowerCase() ?? 'none'} ${election?.status === 'OPEN' ? 'is-open' : ''}`}><i />{election?.status ?? 'Not selected'}</span></dd>
+        </div>
+      </dl>
 
       {election?.status === 'DRAFT' ? (
         <section className="election-readiness" aria-labelledby="election-readiness-title">
@@ -336,20 +379,15 @@ export default function ElectionSetup() {
 
       <div className="election-status-actions" aria-label="Election status actions">
         <button
-          className="button button-secondary election-save-button"
-          disabled={(!isCreating && (!isEditing || !hasUnsavedChanges)) || saveMutation.isPending}
-          form="election-setup-form"
-          type="submit"
-        >
-          {saveMutation.isPending ? 'Saving…' : isEditing ? 'Save changes' : 'Draft'}
-        </button>
-        <button
           className="button button-primary election-save-button"
           disabled={election?.status !== 'DRAFT' || hasUnsavedChanges || !readiness?.ready || !serversConfirmed || openMutation.isPending}
           onClick={() => {
-            if (window.confirm('Start this election now? Setup changes will be locked.')) {
-              openMutation.mutate({ election_id: election.id, confirm_servers_healthy: true })
-            }
+            setConfirmation({
+              title: 'Start election?',
+              message: 'Start this election now? Setup changes will be locked.',
+              confirmLabel: 'Start election',
+              onConfirm: () => openMutation.mutate({ election_id: election.id, confirm_servers_healthy: true }),
+            })
           }}
           type="button"
         >
@@ -359,9 +397,13 @@ export default function ElectionSetup() {
           className="button button-danger election-save-button"
           disabled={election?.status !== 'OPEN' || stopMutation.isPending}
           onClick={() => {
-            if (window.confirm('Stop this election now? Voting will no longer be available.')) {
-              stopMutation.mutate(election.id)
-            }
+            setConfirmation({
+              title: 'Stop election?',
+              message: 'Stop this election now? Voting will no longer be available.',
+              confirmLabel: 'Stop election',
+              variant: 'danger',
+              onConfirm: () => stopMutation.mutate(election.id),
+            })
           }}
           type="button"
         >
@@ -369,5 +411,74 @@ export default function ElectionSetup() {
         </button>
       </div>
     </section>
+    {(isCreating || isEditing) ? createPortal(
+      <div
+        className="election-modal-backdrop"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) cancelForm()
+        }}
+      >
+        <section
+          aria-labelledby="election-modal-title"
+          aria-modal="true"
+          className="election-modal"
+          role="dialog"
+        >
+          <div className="election-modal-heading">
+            <div>
+              <span className="election-modal-kicker">Election Setup</span>
+              <h2 id="election-modal-title">{isEditing ? 'Update Election' : 'New Election'}</h2>
+              <p>{isEditing ? 'Edit the draft election details.' : 'Enter the details to create a new election.'}</p>
+            </div>
+            <button aria-label="Close dialog" className="election-modal-close" onClick={cancelForm} type="button">×</button>
+          </div>
+          <form className="election-setup-form election-modal-form" id="election-setup-form" onSubmit={handleSubmit}>
+            <label className="form-field" htmlFor="election-name">
+              <span>Election Name *</span>
+              <input autoComplete="off" autoFocus id="election-name" maxLength={200} onChange={(event) => setName(event.target.value)} placeholder="Enter the election name" required value={name} />
+            </label>
+            <label className="form-field" htmlFor="election-date">
+              <span>Election Date *</span>
+              <input id="election-date" onChange={(event) => setElectionDate(event.target.value)} required type="date" value={electionDate} />
+            </label>
+            <label className="form-field" htmlFor="election-position-count">
+              <span>Number of Positions *</span>
+              <input
+                id="election-position-count"
+                max="23"
+                min="1"
+                onChange={(event) => setPositionCount(event.target.value)}
+                required
+                type="number"
+                value={positionCount}
+              />
+            </label>
+            {saveMutation.isError ? <p className="form-error" role="alert">{saveMutation.error.message}</p> : null}
+            {saveMutation.isSuccess ? <p className="election-save-success" role="status">Election saved.</p> : null}
+            <div className="election-modal-actions">
+              <button className="button button-secondary" onClick={cancelForm} type="button">Cancel</button>
+              <button className="button button-primary" disabled={saveMutation.isPending || saveMutation.isSuccess} type="submit">
+                {saveMutation.isPending ? 'Saving…' : isEditing ? 'Save Changes' : saveMutation.isSuccess ? 'Saved' : 'Create Election'}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>,
+      document.body,
+    ) : null}
+    <ConfirmDialog
+      cancelLabel="Cancel"
+      confirmLabel={confirmation?.confirmLabel}
+      isOpen={Boolean(confirmation)}
+      message={confirmation?.message}
+      onCancel={() => setConfirmation(null)}
+      onConfirm={() => {
+        confirmation?.onConfirm()
+        setConfirmation(null)
+      }}
+      title={confirmation?.title}
+      variant={confirmation?.variant}
+    />
+    </>
   )
 }

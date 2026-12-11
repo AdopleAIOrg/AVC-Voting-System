@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 
 import { adminApi } from '../../api/adminApi.js'
 import BallotHeader from '../../components/ui/BallotHeader.jsx'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
 const reportTabs = [
@@ -99,6 +100,7 @@ export default function ReportsWorkspace() {
   const [exportJobId, setExportJobId] = useState('')
   const [downloadError, setDownloadError] = useState('')
   const [printingResults, setPrintingResults] = useState(false)
+  const [confirmation, setConfirmation] = useState(null)
 
   const electionsQuery = useQuery({
     queryKey: ['admin', 'elections'],
@@ -347,9 +349,12 @@ export default function ReportsWorkspace() {
                     className="button button-primary"
                     disabled={publishMutation.isPending}
                     onClick={() => {
-                      if (window.confirm('Publish the reconciled election results?')) {
-                        publishMutation.mutate(Number(selectedElectionId))
-                      }
+                      setConfirmation({
+                        title: 'Publish election results?',
+                        message: 'Publish the reconciled election results?',
+                        confirmLabel: 'Publish results',
+                        onConfirm: () => publishMutation.mutate(Number(selectedElectionId)),
+                      })
                     }}
                     type="button"
                   >
@@ -451,6 +456,18 @@ export default function ReportsWorkspace() {
           positions={selectedPosition ? [selectedPosition] : resultsPositions}
         />
       ) : null}
+      <ConfirmDialog
+        cancelLabel="Cancel"
+        confirmLabel={confirmation?.confirmLabel}
+        isOpen={Boolean(confirmation)}
+        message={confirmation?.message}
+        onCancel={() => setConfirmation(null)}
+        onConfirm={() => {
+          confirmation?.onConfirm()
+          setConfirmation(null)
+        }}
+        title={confirmation?.title}
+      />
     </section>
   )
 }

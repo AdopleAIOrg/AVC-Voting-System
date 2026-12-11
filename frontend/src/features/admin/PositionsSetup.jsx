@@ -9,9 +9,9 @@ import plusIcon from './assets/positions/plus.svg'
 import trashIcon from './assets/positions/trash.svg'
 import { useAdminElectionSelection } from './useAdminElectionSelection.js'
 
-function nextPositionOrder(positions) {
+function nextPositionOrder(positions, positionCount) {
   const usedOrders = new Set(positions.map((position) => position.display_order))
-  return Array.from({ length: 7 }, (_, index) => index + 1)
+  return Array.from({ length: positionCount }, (_, index) => index + 1)
     .find((slot) => !usedOrders.has(slot)) ?? null
 }
 
@@ -43,7 +43,8 @@ export default function PositionsSetup() {
     enabled: Boolean(selectedElectionId),
   })
   const positions = positionsQuery.data?.positions ?? []
-  const nextOrder = nextPositionOrder(positions)
+  const positionCount = Number(selectedElection?.position_count) || 0
+  const nextOrder = nextPositionOrder(positions, positionCount)
 
   useEffect(() => {
     setMinChoices('1')
@@ -194,7 +195,7 @@ export default function PositionsSetup() {
             <button
               className="button button-primary positions-add-button figma-position-add-button"
               disabled={isLocked || nextOrder === null}
-              title={isLocked ? 'Position setup is available while the election is a draft.' : nextOrder === null ? 'All seven positions have been added.' : undefined}
+              title={isLocked ? 'Position setup is available while the election is a draft.' : nextOrder === null ? `All ${positionCount} positions have been added.` : undefined}
               onClick={openCreateForm}
               type="button"
             >
@@ -207,7 +208,7 @@ export default function PositionsSetup() {
         {isLocked ? (
           <div className="positions-notice" role="status">Position setup is locked because this election is {electionStatus.toLowerCase()}.</div>
         ) : nextOrder === null ? (
-          <div className="positions-notice" role="status">All seven positions have been added to this election.</div>
+          <div className="positions-notice" role="status">All {positionCount} positions have been added to this election.</div>
         ) : null}
         {successMessage ? <p className="positions-success" role="status">{successMessage}</p> : null}
 
@@ -278,7 +279,7 @@ export default function PositionsSetup() {
         <form className="position-create-form" onSubmit={handleSubmit}>
           <div className="position-create-heading">
             <div>
-              <p className="eyebrow">{editingPosition ? `POSITION ${String(editingPosition.display_order).padStart(2, '0')}` : `POSITION ${String(nextOrder).padStart(2, '0')} OF 7`}</p>
+              <p className="eyebrow">{editingPosition ? `POSITION ${String(editingPosition.display_order).padStart(2, '0')}` : `POSITION ${String(nextOrder).padStart(2, '0')} OF ${positionCount}`}</p>
               <h2>{editingPosition ? 'Update Election position' : 'Add Election position'}</h2>
             </div>
             <button aria-label="Close position form" className="position-create-close" onClick={() => setIsCreateOpen(false)} type="button">×</button>
